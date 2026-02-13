@@ -36,6 +36,10 @@ export const projects = sqliteTable(
     baseRef: text('base_ref'),
     githubRepository: text('github_repository'),
     githubConnected: integer('github_connected').notNull().default(0),
+    forgeType: text('forge_type'), // 'github' | 'gitea' | null
+    giteaRepository: text('gitea_repository'),
+    giteaConnected: integer('gitea_connected').notNull().default(0),
+    teaLogin: text('tea_login'),
     sshConnectionId: text('ssh_connection_id').references(() => sshConnections.id, {
       onDelete: 'set null',
     }),
