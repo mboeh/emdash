@@ -100,6 +100,34 @@ export class GiteaService {
     const active = logins.find((l) => l.active);
     return active?.name ?? null;
   }
+
+  /**
+   * Execute tea command with optional login override
+   * @param command - The tea CLI command (without 'tea' prefix)
+   * @param options - Exec options, plus optional teaLogin
+   */
+  private async execTea(
+    command: string,
+    options?: { cwd?: string; teaLogin?: string }
+  ): Promise<{ stdout: string; stderr: string }> {
+    const loginFlag = options?.teaLogin ? ` --login ${JSON.stringify(options.teaLogin)}` : '';
+    const fullCommand = `tea ${command}${loginFlag}`;
+
+    try {
+      const result = await execAsync(fullCommand, {
+        encoding: 'utf8',
+        cwd: options?.cwd,
+      });
+      return {
+        stdout: String(result.stdout),
+        stderr: String(result.stderr),
+      };
+    } catch (error: any) {
+      // Log error but re-throw for caller to handle
+      log.error('tea CLI command failed:', fullCommand, error.message);
+      throw error;
+    }
+  }
 }
 
 export const giteaService = new GiteaService();
