@@ -1,6 +1,27 @@
 import { ipcMain } from 'electron';
 import { log } from '../lib/logger';
-import { giteaService, type GiteaIssue, type GiteaPullRequest } from '../services/GiteaService';
+import {
+  giteaService,
+  type GiteaIssue,
+  type GiteaPullRequest,
+  TeaCliNotFoundError,
+  TeaLoginNotConfiguredError,
+  GiteaNetworkError,
+} from '../services/GiteaService';
+
+function classifyError(error: unknown): { error: string; errorCode: string } {
+  if (error instanceof TeaCliNotFoundError) {
+    return { error: error.message, errorCode: 'TEA_NOT_FOUND' };
+  }
+  if (error instanceof TeaLoginNotConfiguredError) {
+    return { error: error.message, errorCode: 'LOGIN_NOT_CONFIGURED' };
+  }
+  if (error instanceof GiteaNetworkError) {
+    return { error: error.message, errorCode: 'NETWORK_ERROR' };
+  }
+  const message = error instanceof Error ? error.message : 'Unknown error';
+  return { error: message, errorCode: 'UNKNOWN' };
+}
 
 export function registerGiteaIpc() {
   // Status: Check if tea CLI is installed and has logins
@@ -8,18 +29,19 @@ export function registerGiteaIpc() {
     try {
       const installed = await giteaService.isInstalled();
       if (!installed) {
-        return { installed: false, authenticated: false, logins: [] };
+        return { success: true, installed: false, authenticated: false, logins: [] };
       }
 
       const logins = await giteaService.getLogins();
       return {
+        success: true,
         installed: true,
         authenticated: logins.length > 0,
         logins: logins.map((l) => l.name),
       };
     } catch (error) {
       log.error('Failed to get Gitea status:', error);
-      return { installed: false, authenticated: false, logins: [] };
+      return { success: false, installed: false, authenticated: false, logins: [], ...classifyError(error) };
     }
   });
 
@@ -40,7 +62,7 @@ export function registerGiteaIpc() {
     async (
       _,
       args: { projectPath: string; limit?: number; teaLogin?: string }
-    ): Promise<{ success: boolean; issues?: GiteaIssue[]; error?: string }> => {
+    ): Promise<{ success: boolean; issues?: GiteaIssue[]; error?: string; errorCode?: string }> => {
       const { projectPath, limit, teaLogin } = args || {};
       if (!projectPath) {
         return { success: false, error: 'Project path is required' };
@@ -50,8 +72,8 @@ export function registerGiteaIpc() {
         const issues = await giteaService.listIssues(projectPath, limit ?? 50, teaLogin);
         return { success: true, issues };
       } catch (error) {
-        const message = error instanceof Error ? error.message : 'Unable to list issues';
-        return { success: false, error: message };
+        log.error('Failed to list Gitea issues:', error);
+        return { success: false, ...classifyError(error) };
       }
     }
   );
@@ -62,7 +84,7 @@ export function registerGiteaIpc() {
     async (
       _,
       args: { projectPath: string; searchTerm: string; limit?: number; teaLogin?: string }
-    ): Promise<{ success: boolean; issues?: GiteaIssue[]; error?: string }> => {
+    ): Promise<{ success: boolean; issues?: GiteaIssue[]; error?: string; errorCode?: string }> => {
       const { projectPath, searchTerm, limit, teaLogin } = args || {};
       if (!projectPath) {
         return { success: false, error: 'Project path is required' };
@@ -75,8 +97,8 @@ export function registerGiteaIpc() {
         const issues = await giteaService.searchIssues(projectPath, searchTerm, limit ?? 20, teaLogin);
         return { success: true, issues };
       } catch (error) {
-        const message = error instanceof Error ? error.message : 'Unable to search issues';
-        return { success: false, error: message };
+        log.error('Failed to search Gitea issues:', error);
+        return { success: false, ...classifyError(error) };
       }
     }
   );
@@ -87,7 +109,7 @@ export function registerGiteaIpc() {
     async (
       _,
       args: { projectPath: string; issueNumber: number; teaLogin?: string }
-    ): Promise<{ success: boolean; issue?: GiteaIssue; error?: string }> => {
+    ): Promise<{ success: boolean; issue?: GiteaIssue; error?: string; errorCode?: string }> => {
       const { projectPath, issueNumber, teaLogin } = args || {};
       if (!projectPath) {
         return { success: false, error: 'Project path is required' };
@@ -100,8 +122,8 @@ export function registerGiteaIpc() {
         const issue = await giteaService.getIssue(projectPath, issueNumber, teaLogin);
         return { success: !!issue, issue: issue ?? undefined };
       } catch (error) {
-        const message = error instanceof Error ? error.message : 'Unable to get issue';
-        return { success: false, error: message };
+        log.error('Failed to get Gitea issue:', error);
+        return { success: false, ...classifyError(error) };
       }
     }
   );
@@ -112,7 +134,7 @@ export function registerGiteaIpc() {
     async (
       _,
       args: { projectPath: string; teaLogin?: string }
-    ): Promise<{ success: boolean; prs?: GiteaPullRequest[]; error?: string }> => {
+    ): Promise<{ success: boolean; prs?: GiteaPullRequest[]; error?: string; errorCode?: string }> => {
       const { projectPath, teaLogin } = args || {};
       if (!projectPath) {
         return { success: false, error: 'Project path is required' };
@@ -123,8 +145,7 @@ export function registerGiteaIpc() {
         return { success: true, prs };
       } catch (error) {
         log.error('Failed to list Gitea pull requests:', error);
-        const message = error instanceof Error ? error.message : 'Unable to list pull requests';
-        return { success: false, error: message };
+        return { success: false, ...classifyError(error) };
       }
     }
   );
