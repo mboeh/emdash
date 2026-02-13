@@ -16,6 +16,7 @@ import {
 } from '../services/GitService';
 import { prGenerationService } from '../services/PrGenerationService';
 import { databaseService } from '../services/DatabaseService';
+import { giteaService } from '../services/GiteaService';
 
 const execAsync = promisify(exec);
 const execFileAsync = promisify(execFile);
@@ -30,6 +31,101 @@ type GitStatusWatchEntry = {
 };
 
 const gitStatusWatchers = new Map<string, GitStatusWatchEntry>();
+
+async function createGiteaPR(args: {
+  taskPath: string;
+  title?: string;
+  body?: string;
+  base?: string;
+  head?: string;
+  teaLogin?: string;
+}): Promise<{ success: boolean; url?: string; error?: string; output?: string }> {
+  const { taskPath, title, body, base, head, teaLogin } = args;
+  const outputs: string[] = [];
+
+  try {
+    // Stage and commit any pending changes
+    try {
+      const { stdout: statusOut } = await execAsync(
+        'git status --porcelain --untracked-files=all',
+        { cwd: taskPath }
+      );
+      if (statusOut && statusOut.trim().length > 0) {
+        await execAsync('git add -A', { cwd: taskPath });
+        outputs.push('git add: staged changes');
+
+        const commitMsg = 'stagehand: prepare pull request';
+        try {
+          await execAsync(`git commit -m ${JSON.stringify(commitMsg)}`, { cwd: taskPath });
+          outputs.push('git commit: success');
+        } catch (commitErr: any) {
+          if (commitErr?.message && /nothing to commit/i.test(commitErr.message)) {
+            outputs.push('git commit: nothing to commit');
+          } else {
+            throw commitErr;
+          }
+        }
+      }
+    } catch (stageErr) {
+      log.warn('Failed to stage/commit changes before PR:', stageErr);
+    }
+
+    // Push branch
+    try {
+      await execAsync('git push', { cwd: taskPath });
+      outputs.push('git push: success');
+    } catch (pushErr) {
+      try {
+        const { stdout: branchOut } = await execAsync('git rev-parse --abbrev-ref HEAD', {
+          cwd: taskPath,
+        });
+        const branch = branchOut.trim();
+        await execAsync(`git push --set-upstream origin ${JSON.stringify(branch)}`, {
+          cwd: taskPath,
+        });
+        outputs.push(`git push --set-upstream origin ${branch}: success`);
+      } catch (pushErr2) {
+        log.error('Failed to push branch before PR:', pushErr2);
+        return {
+          success: false,
+          error: 'Failed to push branch to origin. Please check your Git remotes and authentication.',
+          output: outputs.join('\n'),
+        };
+      }
+    }
+
+    // Create PR via tea CLI
+    const prResult = await giteaService.createPullRequest(taskPath, {
+      title: title || 'Pull Request',
+      description: body,
+      base,
+      head,
+      teaLogin,
+    });
+
+    if (prResult.success) {
+      outputs.push(`PR created: ${prResult.url || 'success'}`);
+      return {
+        success: true,
+        url: prResult.url,
+        output: outputs.join('\n'),
+      };
+    } else {
+      return {
+        success: false,
+        error: prResult.error || 'Failed to create PR',
+        output: outputs.join('\n'),
+      };
+    }
+  } catch (error: any) {
+    log.error('Failed to create Gitea PR:', error);
+    return {
+      success: false,
+      error: error?.message || String(error),
+      output: outputs.join('\n'),
+    };
+  }
+}
 
 const broadcastGitStatusChange = (taskPath: string, error?: string) => {
   const windows = BrowserWindow.getAllWindows();
@@ -248,9 +344,11 @@ export function registerGitIpc() {
         draft?: boolean;
         web?: boolean;
         fill?: boolean;
+        forgeType?: 'github' | 'gitea' | null;
+        teaLogin?: string;
       }
     ) => {
-      const { taskPath, title, body, base, head, draft, web, fill } =
+      const { taskPath, title, body, base, head, draft, web, fill, forgeType, teaLogin } =
         args ||
         ({} as {
           taskPath: string;
@@ -261,7 +359,16 @@ export function registerGitIpc() {
           draft?: boolean;
           web?: boolean;
           fill?: boolean;
+          forgeType?: 'github' | 'gitea' | null;
+          teaLogin?: string;
         });
+
+      // Route to Gitea if forgeType is gitea
+      if (forgeType === 'gitea') {
+        return await createGiteaPR({ taskPath, title, body, base, head, teaLogin });
+      }
+
+      // Otherwise continue with GitHub flow (existing code)
       try {
         const outputs: string[] = [];
 
