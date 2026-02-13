@@ -6,6 +6,8 @@ let mockLoginResponse: string | null = null;
 let mockLoginError: boolean = false;
 const execCalls: string[] = [];
 
+let mockExecResponse: { [key: string]: { stdout: string; shouldError?: boolean } } = {};
+
 vi.mock('child_process', () => {
   const execImpl = (command: string, options?: any, callback?: any) => {
     const cb = typeof options === 'function' ? options : callback;
@@ -36,6 +38,9 @@ vi.mock('child_process', () => {
           { name: 'work-gitea', url: 'https://git.work.com', active: false },
         ]));
       }
+    } else if (mockExecResponse[command]) {
+      const mock = mockExecResponse[command];
+      respond(mock.stdout, mock.shouldError ?? false);
     } else {
       respond('');
     }
@@ -68,6 +73,7 @@ describe('GiteaService', () => {
     execCalls.length = 0;
     mockLoginResponse = null;
     mockLoginError = false;
+    mockExecResponse = {};
   });
 
   describe('isInstalled', () => {
@@ -157,6 +163,149 @@ describe('GiteaService', () => {
       const result = await service.getActiveLogin();
 
       expect(result).toBeNull();
+    });
+  });
+
+  describe('listIssues', () => {
+    it('returns parsed issues from tea CLI', async () => {
+      const mockIssues = [
+        {
+          index: 1,
+          title: 'Bug: Login fails',
+          state: 'open',
+          url: 'https://gitea.example.com/owner/repo/issues/1',
+          updated: '2024-01-15T10:30:00Z',
+          assignees: ['user1'],
+          labels: ['bug', 'urgent'],
+        },
+        {
+          index: 2,
+          title: 'Feature: Add dark mode',
+          state: 'open',
+          url: 'https://gitea.example.com/owner/repo/issues/2',
+          updated: '2024-01-14T09:00:00Z',
+          assignees: [],
+          labels: ['enhancement'],
+        },
+      ];
+
+      mockExecResponse['tea issues list --state open --limit 50 --output json'] = {
+        stdout: JSON.stringify(mockIssues),
+      };
+
+      const service = new GiteaService();
+      const result = await service.listIssues('/path/to/repo', 50);
+
+      expect(result).toHaveLength(2);
+      expect(result[0].number).toBe(1);
+      expect(result[0].title).toBe('Bug: Login fails');
+      expect(result[0].state).toBe('open');
+      expect(result[1].number).toBe(2);
+    });
+
+    it('returns empty array on error', async () => {
+      mockExecResponse['tea issues list --state open --limit 50 --output json'] = {
+        stdout: '',
+        shouldError: true,
+      };
+
+      const service = new GiteaService();
+      const result = await service.listIssues('/invalid/path');
+      expect(result).toEqual([]);
+    });
+  });
+
+  describe('searchIssues', () => {
+    it('searches issues with keyword', async () => {
+      const mockIssues = [
+        { index: 1, title: 'Bug: Login issue', state: 'open', url: '' },
+      ];
+
+      mockExecResponse['tea issues list --state open --keyword "login" --limit 20 --output json'] = {
+        stdout: JSON.stringify(mockIssues),
+      };
+
+      const service = new GiteaService();
+      const result = await service.searchIssues('/path/to/repo', 'login');
+      expect(result).toHaveLength(1);
+    });
+
+    it('returns empty array for empty search term', async () => {
+      const service = new GiteaService();
+      const result = await service.searchIssues('/path/to/repo', '');
+      expect(result).toEqual([]);
+    });
+  });
+
+  describe('getPullRequests', () => {
+    it('returns parsed pull requests from tea CLI', async () => {
+      const mockPRs = [
+        {
+          index: 42,
+          title: 'Add new feature',
+          head: { name: 'feature-branch' },
+          base: { name: 'main' },
+          url: 'https://gitea.example.com/owner/repo/pulls/42',
+          draft: false,
+          updated: '2024-01-15T10:30:00Z',
+          author: 'contributor',
+        },
+      ];
+
+      mockExecResponse['tea pulls list --state open --output json'] = {
+        stdout: JSON.stringify(mockPRs),
+      };
+
+      const service = new GiteaService();
+      const result = await service.getPullRequests('/path/to/repo');
+
+      expect(result).toHaveLength(1);
+      expect(result[0].number).toBe(42);
+      expect(result[0].title).toBe('Add new feature');
+      expect(result[0].head.ref).toBe('feature-branch');
+      expect(result[0].base.ref).toBe('main');
+    });
+
+    it('returns empty array on error', async () => {
+      mockExecResponse['tea pulls list --state open --output json'] = {
+        stdout: '',
+        shouldError: true,
+      };
+
+      const service = new GiteaService();
+      const result = await service.getPullRequests('/invalid/path');
+      expect(result).toEqual([]);
+    });
+  });
+
+  describe('execTea with teaLogin', () => {
+    it('includes --login flag when teaLogin is provided', async () => {
+      const mockIssues = [{ index: 1, title: 'Test', state: 'open', url: '' }];
+
+      mockExecResponse['tea issues list --state open --limit 50 --output json --login "my-gitea-server"'] = {
+        stdout: JSON.stringify(mockIssues),
+      };
+
+      const service = new GiteaService();
+      await service.listIssues('/path/to/repo', 50, 'my-gitea-server');
+
+      const loginCmd = execCalls.find((cmd) => cmd.includes('--login'));
+      expect(loginCmd).toContain('--login');
+    });
+
+    it('omits --login flag when teaLogin is not provided', async () => {
+      const mockIssues = [{ index: 1, title: 'Test', state: 'open', url: '' }];
+
+      mockExecResponse['tea issues list --state open --limit 50 --output json'] = {
+        stdout: JSON.stringify(mockIssues),
+      };
+
+      const service = new GiteaService();
+      await service.listIssues('/path/to/repo', 50);
+
+      const allCalls = execCalls.filter((cmd) => cmd.includes('issues list'));
+      const loginCmd = allCalls.find((cmd) => cmd.includes('--login'));
+      expect(loginCmd).toBeUndefined();
     });
   });
 });
