@@ -1,11 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 
-interface GiteaLogin {
-  name: string;
-  url: string;
-  active: boolean;
-}
-
 interface GiteaStatusCache {
   installed: boolean;
   authenticated: boolean;
