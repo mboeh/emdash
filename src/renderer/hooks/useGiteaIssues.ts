@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { type GiteaIssueSummary } from '../types/gitea';
 
 interface UseGiteaIssuesOptions {
@@ -6,14 +6,35 @@ interface UseGiteaIssuesOptions {
   teaLogin?: string;
 }
 
+function getUserFriendlyError(errorCode: string | undefined, fallback?: string): string {
+  switch (errorCode) {
+    case 'TEA_NOT_FOUND':
+      return 'tea CLI is not installed. Install with: go install code.gitea.io/tea@latest';
+    case 'LOGIN_NOT_CONFIGURED':
+      return 'No tea login configured. Run: tea login add';
+    case 'NETWORK_ERROR':
+      return 'Could not connect to Gitea server. Check your network connection.';
+    default:
+      return fallback ?? 'An unexpected error occurred.';
+  }
+}
+
 export function useGiteaIssues({ projectPath, teaLogin }: UseGiteaIssuesOptions) {
   const [issues, setIssues] = useState<GiteaIssueSummary[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
   const [hasLoaded, setHasLoaded] = useState(false);
   const isMountedRef = useRef(true);
 
   const api = typeof window !== 'undefined' ? (window as any).electronAPI : null;
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const loadIssues = useCallback(async (limit: number = 50) => {
     if (!api?.giteaListIssues || !projectPath) {
@@ -23,6 +44,7 @@ export function useGiteaIssues({ projectPath, teaLogin }: UseGiteaIssuesOptions)
 
     setIsLoading(true);
     setError(null);
+    setErrorCode(null);
 
     try {
       const result = await api.giteaListIssues({ projectPath, limit, teaLogin });
@@ -30,7 +52,9 @@ export function useGiteaIssues({ projectPath, teaLogin }: UseGiteaIssuesOptions)
       if (!isMountedRef.current) return;
 
       if (!result?.success) {
-        throw new Error(result?.error || 'Failed to load Gitea issues');
+        const code = result?.errorCode ?? 'UNKNOWN';
+        setErrorCode(code);
+        throw new Error(getUserFriendlyError(code, result?.error));
       }
 
       // Map to GiteaIssueSummary format
@@ -49,7 +73,9 @@ export function useGiteaIssues({ projectPath, teaLogin }: UseGiteaIssuesOptions)
       setHasLoaded(true);
     } catch (err) {
       if (!isMountedRef.current) return;
-      setError(err instanceof Error ? err.message : 'Failed to load Gitea issues');
+      const errMsg = err instanceof Error ? err.message : 'Failed to load Gitea issues';
+      setError(errMsg);
+      // errorCode was already set if it came from result
       setIssues([]);
     } finally {
       if (isMountedRef.current) {
@@ -120,6 +146,7 @@ export function useGiteaIssues({ projectPath, teaLogin }: UseGiteaIssuesOptions)
     setIssues([]);
     setIsLoading(false);
     setError(null);
+    setErrorCode(null);
     setHasLoaded(false);
   }, []);
 
@@ -127,6 +154,7 @@ export function useGiteaIssues({ projectPath, teaLogin }: UseGiteaIssuesOptions)
     issues,
     isLoading,
     error,
+    errorCode,
     hasLoaded,
     loadIssues,
     searchIssues,
