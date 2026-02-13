@@ -1,0 +1,131 @@
+import { ipcMain } from 'electron';
+import { log } from '../lib/logger';
+import { giteaService, type GiteaIssue, type GiteaPullRequest } from '../services/GiteaService';
+
+export function registerGiteaIpc() {
+  // Status: Check if tea CLI is installed and has logins
+  ipcMain.handle('gitea:getStatus', async () => {
+    try {
+      const installed = await giteaService.isInstalled();
+      if (!installed) {
+        return { installed: false, authenticated: false, logins: [] };
+      }
+
+      const logins = await giteaService.getLogins();
+      return {
+        installed: true,
+        authenticated: logins.length > 0,
+        logins: logins.map((l) => l.name),
+      };
+    } catch (error) {
+      log.error('Failed to get Gitea status:', error);
+      return { installed: false, authenticated: false, logins: [] };
+    }
+  });
+
+  // Get list of tea logins
+  ipcMain.handle('gitea:getLogins', async () => {
+    try {
+      const logins = await giteaService.getLogins();
+      return { success: true, logins };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to get logins';
+      return { success: false, error: message };
+    }
+  });
+
+  // List issues for a project
+  ipcMain.handle(
+    'gitea:issues:list',
+    async (
+      _,
+      args: { projectPath: string; limit?: number; teaLogin?: string }
+    ): Promise<{ success: boolean; issues?: GiteaIssue[]; error?: string }> => {
+      const { projectPath, limit, teaLogin } = args || {};
+      if (!projectPath) {
+        return { success: false, error: 'Project path is required' };
+      }
+
+      try {
+        const issues = await giteaService.listIssues(projectPath, limit ?? 50, teaLogin);
+        return { success: true, issues };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Unable to list issues';
+        return { success: false, error: message };
+      }
+    }
+  );
+
+  // Search issues
+  ipcMain.handle(
+    'gitea:issues:search',
+    async (
+      _,
+      args: { projectPath: string; searchTerm: string; limit?: number; teaLogin?: string }
+    ): Promise<{ success: boolean; issues?: GiteaIssue[]; error?: string }> => {
+      const { projectPath, searchTerm, limit, teaLogin } = args || {};
+      if (!projectPath) {
+        return { success: false, error: 'Project path is required' };
+      }
+      if (!searchTerm || typeof searchTerm !== 'string') {
+        return { success: false, error: 'Search term is required' };
+      }
+
+      try {
+        const issues = await giteaService.searchIssues(projectPath, searchTerm, limit ?? 20, teaLogin);
+        return { success: true, issues };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Unable to search issues';
+        return { success: false, error: message };
+      }
+    }
+  );
+
+  // Get single issue
+  ipcMain.handle(
+    'gitea:issues:get',
+    async (
+      _,
+      args: { projectPath: string; issueNumber: number; teaLogin?: string }
+    ): Promise<{ success: boolean; issue?: GiteaIssue; error?: string }> => {
+      const { projectPath, issueNumber, teaLogin } = args || {};
+      if (!projectPath) {
+        return { success: false, error: 'Project path is required' };
+      }
+      if (!issueNumber || !Number.isFinite(issueNumber)) {
+        return { success: false, error: 'Issue number is required' };
+      }
+
+      try {
+        const issue = await giteaService.getIssue(projectPath, issueNumber, teaLogin);
+        return { success: !!issue, issue: issue ?? undefined };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Unable to get issue';
+        return { success: false, error: message };
+      }
+    }
+  );
+
+  // List pull requests
+  ipcMain.handle(
+    'gitea:listPullRequests',
+    async (
+      _,
+      args: { projectPath: string; teaLogin?: string }
+    ): Promise<{ success: boolean; prs?: GiteaPullRequest[]; error?: string }> => {
+      const { projectPath, teaLogin } = args || {};
+      if (!projectPath) {
+        return { success: false, error: 'Project path is required' };
+      }
+
+      try {
+        const prs = await giteaService.getPullRequests(projectPath, teaLogin);
+        return { success: true, prs };
+      } catch (error) {
+        log.error('Failed to list Gitea pull requests:', error);
+        const message = error instanceof Error ? error.message : 'Unable to list pull requests';
+        return { success: false, error: message };
+      }
+    }
+  );
+}
