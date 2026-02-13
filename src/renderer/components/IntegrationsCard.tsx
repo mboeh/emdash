@@ -17,6 +17,8 @@ import {
 } from './ui/dialog';
 import { Separator } from './ui/separator';
 import JiraSetupForm from './integrations/JiraSetupForm';
+import giteaLogo from '../../assets/images/gitea.png';
+import { useGiteaStatus } from '../hooks/useGiteaStatus';
 
 /** Light mode: original SVG colors. Dark / dark-black: primary colour. */
 const SvgLogo = ({ raw }: { raw: string }) => {
@@ -63,6 +65,14 @@ const IntegrationsCard: React.FC = () => {
   const [githubError, setGithubError] = useState<string | null>(null);
   const [linearError, setLinearError] = useState<string | null>(null);
   const [jiraError, setJiraError] = useState<string | null>(null);
+  // Gitea status via tea CLI
+  const {
+    installed: giteaInstalled,
+    authenticated: giteaAuthenticated,
+    logins: giteaLogins,
+    isLoading: giteaLoading,
+  } = useGiteaStatus();
+
   // Check connection statuses on mount
   useEffect(() => {
     const checkLinear = async () => {
@@ -245,6 +255,20 @@ const IntegrationsCard: React.FC = () => {
     },
   ];
 
+  // Gitea status
+  const giteaStatus = giteaLoading
+    ? 'loading'
+    : giteaAuthenticated
+      ? 'connected'
+      : giteaInstalled
+        ? 'disconnected'
+        : 'disconnected';
+  const giteaDetail = giteaAuthenticated
+    ? `${giteaLogins.length} login${giteaLogins.length !== 1 ? 's' : ''} configured`
+    : giteaInstalled
+      ? 'Not configured'
+      : null;
+
   return (
     <>
       <div
@@ -426,6 +450,39 @@ const IntegrationsCard: React.FC = () => {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Gitea/Forgejo - managed via tea CLI */}
+      <div className="mt-3">
+        <div className="flex h-full min-h-0">
+          <div className="flex w-full items-center gap-4 rounded-lg border border-muted bg-muted/20 p-4">
+            <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-lg bg-muted/50">
+              <img src={giteaLogo} alt="Gitea" className="h-8 w-8" />
+            </div>
+            <div className="flex flex-1 flex-col gap-0.5">
+              <h3 className="text-sm font-medium text-foreground">Gitea/Forgejo</h3>
+              {giteaLoading ? (
+                <p className="text-sm text-muted-foreground">Checking tea CLI...</p>
+              ) : giteaAuthenticated ? (
+                <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  {giteaLogins.length} login{giteaLogins.length !== 1 ? 's' : ''} configured via tea CLI
+                </p>
+              ) : giteaInstalled ? (
+                <p className="text-sm text-muted-foreground">
+                  Run <code className="rounded bg-muted px-1 py-0.5 text-xs">tea login add</code> to configure
+                </p>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Install: <code className="rounded bg-muted px-1 py-0.5 text-xs">go install code.gitea.io/tea@latest</code>
+                </p>
+              )}
+            </div>
+            {giteaAuthenticated && (
+              <Check className="h-4 w-4 flex-shrink-0 text-emerald-600 dark:text-emerald-400" />
+            )}
+          </div>
+        </div>
+      </div>
     </>
   );
 };
