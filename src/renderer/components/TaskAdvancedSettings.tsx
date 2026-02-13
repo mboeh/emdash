@@ -6,16 +6,21 @@ import { Checkbox } from './ui/checkbox';
 import { Label } from './ui/label';
 import { Spinner } from './ui/spinner';
 import { Textarea } from './ui/textarea';
+import { Badge } from './ui/badge';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from './ui/accordion';
 import { LinearIssueSelector } from './LinearIssueSelector';
 import { GitHubIssueSelector } from './GitHubIssueSelector';
 import JiraIssueSelector from './JiraIssueSelector';
+import { GiteaIssueSelector } from './GiteaIssueSelector';
 import LinearSetupForm from './integrations/LinearSetupForm';
 import JiraSetupForm from './integrations/JiraSetupForm';
 import { type LinearIssueSummary } from '../types/linear';
 import { type GitHubIssueSummary } from '../types/github';
 import { type GitHubIssueLink } from '../types/chat';
 import { type JiraIssueSummary } from '../types/jira';
+import { type GiteaIssueSummary } from '../types/gitea';
+import { type GiteaIssueLink } from '../types/gitea';
+import giteaLogo from '../../assets/images/gitea.png';
 
 interface TaskAdvancedSettingsProps {
   isOpen: boolean;
@@ -55,6 +60,13 @@ interface TaskAdvancedSettingsProps {
   onJiraIssueChange: (issue: JiraIssueSummary | null) => void;
   isJiraConnected: boolean | null;
   onJiraConnect: (credentials: { siteUrl: string; email: string; token: string }) => Promise<void>;
+
+  // Gitea
+  selectedGiteaIssue: GiteaIssueSummary | null;
+  onGiteaIssueChange: (issue: GiteaIssueSummary | null) => void;
+  linkedGiteaIssueMap?: ReadonlyMap<number, GiteaIssueLink>;
+  isGiteaConnected: boolean;
+  teaLogin?: string;
 }
 
 export const TaskAdvancedSettings: React.FC<TaskAdvancedSettingsProps> = ({
@@ -83,6 +95,11 @@ export const TaskAdvancedSettings: React.FC<TaskAdvancedSettingsProps> = ({
   onJiraIssueChange,
   isJiraConnected,
   onJiraConnect,
+  selectedGiteaIssue,
+  onGiteaIssueChange,
+  linkedGiteaIssueMap,
+  isGiteaConnected,
+  teaLogin,
 }) => {
   const shouldReduceMotion = useReducedMotion();
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -160,9 +177,22 @@ export const TaskAdvancedSettings: React.FC<TaskAdvancedSettingsProps> = ({
       if (issue) {
         onLinearIssueChange(null);
         onGithubIssueChange(null);
+        onGiteaIssueChange(null);
       }
     },
-    [onJiraIssueChange, onLinearIssueChange, onGithubIssueChange]
+    [onJiraIssueChange, onLinearIssueChange, onGithubIssueChange, onGiteaIssueChange]
+  );
+
+  const handleGiteaIssueChange = useCallback(
+    (issue: GiteaIssueSummary | null) => {
+      onGiteaIssueChange(issue);
+      if (issue) {
+        onLinearIssueChange(null);
+        onGithubIssueChange(null);
+        onJiraIssueChange(null);
+      }
+    },
+    [onGiteaIssueChange, onLinearIssueChange, onGithubIssueChange, onJiraIssueChange]
   );
 
   const getInitialPromptPlaceholder = () => {
@@ -177,6 +207,9 @@ export const TaskAdvancedSettings: React.FC<TaskAdvancedSettingsProps> = ({
     }
     if (selectedJiraIssue) {
       return `e.g. Fix the attached Jira ticket ${selectedJiraIssue.key} — describe any constraints.`;
+    }
+    if (selectedGiteaIssue) {
+      return `e.g. Fix the attached Gitea issue #${selectedGiteaIssue.number} — describe any constraints.`;
     }
     return 'e.g. Summarize the key problems and propose a plan.';
   };
@@ -390,6 +423,38 @@ export const TaskAdvancedSettings: React.FC<TaskAdvancedSettingsProps> = ({
                     >
                       Connect
                     </Button>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-[128px_1fr] items-start gap-4">
+                <Label htmlFor="gitea-issue" className="pt-2">
+                  Gitea issue
+                </Label>
+                <div className="flex min-w-0 items-center gap-2">
+                  <div className="min-w-0 flex-1 overflow-hidden">
+                    <GiteaIssueSelector
+                      projectPath={projectPath || ''}
+                      teaLogin={teaLogin}
+                      selectedIssue={selectedGiteaIssue}
+                      onIssueChange={handleGiteaIssueChange}
+                      linkedIssueMap={linkedGiteaIssueMap}
+                      isOpen={isOpen}
+                      disabled={
+                        !hasInitialPromptSupport ||
+                        !isGiteaConnected ||
+                        !!selectedLinearIssue ||
+                        !!selectedGithubIssue ||
+                        !!selectedJiraIssue
+                      }
+                      className="w-full"
+                      placeholder={isGiteaConnected ? 'Select a Gitea issue' : 'Select issue'}
+                    />
+                  </div>
+                  {!isGiteaConnected && (
+                    <div className="text-xs text-muted-foreground shrink-0">
+                      Not configured
+                    </div>
                   )}
                 </div>
               </div>

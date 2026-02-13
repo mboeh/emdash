@@ -19,6 +19,10 @@ interface IntegrationStatus {
     email: string;
     token: string;
   }) => Promise<void>;
+
+  // Gitea
+  isGiteaConnected: boolean;
+  teaLogin?: string;
 }
 
 /**
@@ -28,6 +32,8 @@ interface IntegrationStatus {
 export function useIntegrationStatus(isOpen: boolean): IntegrationStatus {
   const [isLinearConnected, setIsLinearConnected] = useState<boolean | null>(null);
   const [isJiraConnected, setIsJiraConnected] = useState<boolean | null>(null);
+  const [isGiteaConnected, setIsGiteaConnected] = useState(false);
+  const [teaLogin, setTeaLogin] = useState<string | undefined>(undefined);
 
   const {
     installed: githubInstalled,
@@ -76,6 +82,34 @@ export function useIntegrationStatus(isOpen: boolean): IntegrationStatus {
       })
       .catch(() => {
         if (!cancel) setIsJiraConnected(false);
+      });
+    return () => {
+      cancel = true;
+    };
+  }, [isOpen]);
+
+  // Check Gitea connection
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancel = false;
+    const api = window.electronAPI as any;
+    if (!api?.giteaCheckConnection) {
+      setIsGiteaConnected(false);
+      return;
+    }
+    api
+      .giteaCheckConnection()
+      .then((res: any) => {
+        if (!cancel) {
+          setIsGiteaConnected(!!res?.connected);
+          setTeaLogin(res?.teaLogin || undefined);
+        }
+      })
+      .catch(() => {
+        if (!cancel) {
+          setIsGiteaConnected(false);
+          setTeaLogin(undefined);
+        }
       });
     return () => {
       cancel = true;
@@ -133,5 +167,7 @@ export function useIntegrationStatus(isOpen: boolean): IntegrationStatus {
     handleGithubConnect,
     isJiraConnected,
     handleJiraConnect,
+    isGiteaConnected,
+    teaLogin,
   };
 }

@@ -16,6 +16,7 @@ import { type LinearIssueSummary } from '../types/linear';
 import { type GitHubIssueSummary } from '../types/github';
 import { type GitHubIssueLink } from '../types/chat';
 import { type JiraIssueSummary } from '../types/jira';
+import { type GiteaIssueSummary } from '../types/gitea';
 import {
   generateFriendlyTaskName,
   normalizeTaskName,
@@ -37,7 +38,8 @@ interface TaskModalProps {
     linkedJiraIssue?: JiraIssueSummary | null,
     autoApprove?: boolean,
     useWorktree?: boolean,
-    baseRef?: string
+    baseRef?: string,
+    linkedGiteaIssue?: GiteaIssueSummary | null
   ) => void;
   projectName: string;
   defaultBranch: string;
@@ -72,6 +74,7 @@ const TaskModal: React.FC<TaskModalProps> = ({
   const [selectedLinearIssue, setSelectedLinearIssue] = useState<LinearIssueSummary | null>(null);
   const [selectedGithubIssue, setSelectedGithubIssue] = useState<GitHubIssueSummary | null>(null);
   const [selectedJiraIssue, setSelectedJiraIssue] = useState<JiraIssueSummary | null>(null);
+  const [selectedGiteaIssue, setSelectedGiteaIssue] = useState<GiteaIssueSummary | null>(null);
   const [autoApprove, setAutoApprove] = useState(false);
   const [useWorktree, setUseWorktree] = useState(true);
 
@@ -131,6 +134,7 @@ const TaskModal: React.FC<TaskModalProps> = ({
       setSelectedLinearIssue(null);
       setSelectedGithubIssue(null);
       setSelectedJiraIssue(null);
+      setSelectedGiteaIssue(null);
       setInitialPrompt('');
     }
   }, [hasInitialPromptSupport]);
@@ -154,6 +158,7 @@ const TaskModal: React.FC<TaskModalProps> = ({
     setSelectedLinearIssue(null);
     setSelectedGithubIssue(null);
     setSelectedJiraIssue(null);
+    setSelectedGiteaIssue(null);
     setAutoApprove(false);
     setUseWorktree(true);
     userHasTypedRef.current = false;
@@ -242,7 +247,8 @@ const TaskModal: React.FC<TaskModalProps> = ({
         selectedJiraIssue,
         hasAutoApproveSupport ? autoApprove : false,
         useWorktree,
-        selectedBranch
+        selectedBranch,
+        selectedGiteaIssue
       );
     } catch (error) {
       console.error('Failed to create task:', error);
@@ -338,6 +344,10 @@ const TaskModal: React.FC<TaskModalProps> = ({
             onJiraIssueChange={setSelectedJiraIssue}
             isJiraConnected={integrations.isJiraConnected}
             onJiraConnect={integrations.handleJiraConnect}
+            selectedGiteaIssue={selectedGiteaIssue}
+            onGiteaIssueChange={setSelectedGiteaIssue}
+            isGiteaConnected={integrations.isGiteaConnected}
+            teaLogin={integrations.teaLogin}
           />
 
           <DialogFooter>
