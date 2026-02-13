@@ -3,11 +3,14 @@ import { useToast } from './use-toast';
 import { ToastAction } from '../components/ui/toast';
 import { ArrowUpRight } from 'lucide-react';
 import githubLogo from '../../assets/images/github.png';
+import giteaLogo from '../../assets/images/gitea.png';
 type CreatePROptions = {
   taskPath: string;
   commitMessage?: string;
   createBranchIfOnDefault?: boolean;
   branchPrefix?: string;
+  forgeType?: 'github' | 'gitea' | null;
+  teaLogin?: string;
   prOptions?: {
     title?: string;
     body?: string;
@@ -30,6 +33,8 @@ export function useCreatePR() {
       commitMessage = 'chore: apply task changes',
       createBranchIfOnDefault = true,
       branchPrefix = 'orch',
+      forgeType,
+      teaLogin,
       prOptions,
       onSuccess,
     } = opts;
@@ -100,8 +105,13 @@ export function useCreatePR() {
       const res = await api.createPullRequest({
         taskPath,
         fill: true,
+        forgeType,
+        teaLogin,
         ...finalPrOptions,
       });
+
+      const logo = forgeType === 'gitea' ? giteaLogo : githubLogo;
+      const forgeName = forgeType === 'gitea' ? 'Gitea' : 'GitHub';
 
       if (res?.success) {
         void (async () => {
@@ -110,7 +120,12 @@ export function useCreatePR() {
         })();
         const prUrl = res?.url;
         toast({
-          title: 'Pull request created successfully!',
+          title: (
+            <span className="inline-flex items-center gap-2">
+              <img src={logo} alt={forgeName} className="h-5 w-5 rounded-sm object-contain" />
+              Pull request created successfully!
+            </span>
+          ),
           description: prUrl ? undefined : 'PR created but URL not available.',
           action: prUrl ? (
             <ToastAction
@@ -157,8 +172,8 @@ export function useCreatePR() {
             captureTelemetry('pr_push_to_existing');
           })();
 
-          // Try to extract PR URL from the error output
-          const urlMatch = (res?.output || '').match(/https?:\/\/github\.com\/[^\s]+\/pull\/\d+/);
+          // Try to extract PR URL from the error output (supports both GitHub and Gitea URLs)
+          const urlMatch = (res?.output || '').match(/https?:\/\/[^\s]+\/pull(?:s|request)?\/\d+/);
           const prUrl = urlMatch ? urlMatch[0] : null;
 
           toast({
@@ -205,7 +220,7 @@ export function useCreatePR() {
           toast({
             title: (
               <span className="inline-flex items-center gap-2">
-                <img src={githubLogo} alt="GitHub" className="h-5 w-5 rounded-sm object-contain" />
+                <img src={logo} alt={forgeName} className="h-5 w-5 rounded-sm object-contain" />
                 Failed to Create PR
               </span>
             ),
@@ -251,10 +266,12 @@ export function useCreatePR() {
       return res as any;
     } catch (err: any) {
       const message = err?.message || String(err) || 'Unknown error';
+      const errorLogo = forgeType === 'gitea' ? giteaLogo : githubLogo;
+      const errorForgeName = forgeType === 'gitea' ? 'Gitea' : 'GitHub';
       toast({
         title: (
           <span className="inline-flex items-center gap-2">
-            <img src={githubLogo} alt="GitHub" className="h-5 w-5 rounded-sm object-contain" />
+            <img src={errorLogo} alt={errorForgeName} className="h-5 w-5 rounded-sm object-contain" />
             Failed to Create PR
           </span>
         ),
