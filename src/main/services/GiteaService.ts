@@ -128,6 +128,117 @@ export class GiteaService {
       throw error;
     }
   }
+
+  /**
+   * List open issues for a repository
+   * @param repoPath - The repository path (owner/repo format or local repo path)
+   * @param limit - Maximum number of issues to return
+   * @param teaLogin - Optional tea login name for multi-instance support
+   */
+  async listIssues(
+    repoPath: string,
+    limit: number = 50,
+    teaLogin?: string
+  ): Promise<GiteaIssue[]> {
+    const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 200);
+
+    try {
+      const { stdout } = await this.execTea(
+        `issues list --state open --limit ${safeLimit} --output json`,
+        { cwd: repoPath, teaLogin }
+      );
+
+      const list = JSON.parse(stdout || '[]');
+      if (!Array.isArray(list)) return [];
+
+      return list.map((item: any) => this.mapIssue(item));
+    } catch (error) {
+      log.error('Failed to list Gitea issues:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Search issues by keyword
+   */
+  async searchIssues(
+    repoPath: string,
+    searchTerm: string,
+    limit: number = 20,
+    teaLogin?: string
+  ): Promise<GiteaIssue[]> {
+    const safeLimit = Math.min(Math.max(Number(limit) || 20, 1), 200);
+    const term = String(searchTerm || '').trim();
+    if (!term) return [];
+
+    try {
+      // tea CLI uses --keyword for search filtering
+      const { stdout } = await this.execTea(
+        `issues list --state open --keyword ${JSON.stringify(term)} --limit ${safeLimit} --output json`,
+        { cwd: repoPath, teaLogin }
+      );
+
+      const list = JSON.parse(stdout || '[]');
+      if (!Array.isArray(list)) return [];
+
+      return list.map((item: any) => this.mapIssue(item));
+    } catch (error) {
+      log.error('Failed to search Gitea issues:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Get a single issue by number
+   */
+  async getIssue(
+    repoPath: string,
+    issueNumber: number,
+    teaLogin?: string
+  ): Promise<GiteaIssue | null> {
+    try {
+      // tea issues uses 'index' for issue number in output, view command uses issue number as argument
+      const { stdout } = await this.execTea(
+        `issues list --state all --output json`,
+        { cwd: repoPath, teaLogin }
+      );
+
+      const list = JSON.parse(stdout || '[]');
+      if (!Array.isArray(list)) return null;
+
+      // Find the issue by index (tea calls it 'index' not 'number')
+      const issue = list.find((item: any) => item.index === issueNumber);
+      if (!issue) return null;
+
+      return this.mapIssue(issue);
+    } catch (error) {
+      log.error('Failed to get Gitea issue:', error);
+      return null;
+    }
+  }
+
+  /**
+   * Map tea CLI issue output to GiteaIssue interface
+   */
+  private mapIssue(item: any): GiteaIssue {
+    return {
+      number: item.index ?? item.number ?? 0,
+      title: item.title || '',
+      body: item.body || undefined,
+      state: item.state || 'open',
+      html_url: item.url || '',
+      updated_at: item.updated || item.updated_at || undefined,
+      assignees: Array.isArray(item.assignees)
+        ? item.assignees.map((a: any) => ({ login: typeof a === 'string' ? a : a.login || '' }))
+        : undefined,
+      labels: Array.isArray(item.labels)
+        ? item.labels.map((l: any) => ({
+            name: typeof l === 'string' ? l : l.name || '',
+            color: typeof l === 'object' ? l.color || '' : '',
+          }))
+        : undefined,
+    };
+  }
 }
 
 export const giteaService = new GiteaService();
