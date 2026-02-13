@@ -71,6 +71,8 @@ const IntegrationsCard: React.FC = () => {
     authenticated: giteaAuthenticated,
     logins: giteaLogins,
     isLoading: giteaLoading,
+    error: giteaError,
+    errorCode: giteaErrorCode,
   } = useGiteaStatus();
 
   // Check connection statuses on mount
