@@ -273,6 +273,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     draft?: boolean;
     web?: boolean;
     fill?: boolean;
+    forgeType?: 'github' | 'gitea' | null;
+    teaLogin?: string;
   }) => ipcRenderer.invoke('git:create-pr', args),
   mergeToMain: (args: { taskPath: string }) => ipcRenderer.invoke('git:merge-to-main', args),
   getPrStatus: (args: { taskPath: string }) => ipcRenderer.invoke('git:get-pr-status', args),
@@ -389,6 +391,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.invoke('gitea:issues:get', args),
   giteaListPullRequests: (args: { projectPath: string; teaLogin?: string }) =>
     ipcRenderer.invoke('gitea:listPullRequests', args),
+  giteaCreatePullRequest: (args: {
+    projectPath: string;
+    title: string;
+    description?: string;
+    base?: string;
+    head?: string;
+    teaLogin?: string;
+  }) => ipcRenderer.invoke('gitea:createPullRequest', args),
   // Linear integration
   linearSaveToken: (token: string) => ipcRenderer.invoke('linear:saveToken', token),
   linearCheckConnection: () => ipcRenderer.invoke('linear:checkConnection'),
