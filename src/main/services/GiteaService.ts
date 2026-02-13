@@ -4,6 +4,33 @@ import { log } from '../lib/logger';
 
 const execAsync = promisify(exec);
 
+export class TeaCliNotFoundError extends Error {
+  constructor() {
+    super('tea CLI not found. Install with: go install code.gitea.io/tea@latest');
+    this.name = 'TeaCliNotFoundError';
+  }
+}
+
+export class TeaLoginNotConfiguredError extends Error {
+  constructor(loginName?: string) {
+    super(loginName
+      ? `tea login '${loginName}' not found. Run: tea login add --name ${loginName}`
+      : 'No tea logins configured. Run: tea login add'
+    );
+    this.name = 'TeaLoginNotConfiguredError';
+  }
+}
+
+export class GiteaNetworkError extends Error {
+  cause?: Error;
+
+  constructor(url: string, cause?: Error) {
+    super(`Failed to connect to Gitea instance at ${url}`);
+    this.name = 'GiteaNetworkError';
+    this.cause = cause;
+  }
+}
+
 export interface GiteaLogin {
   name: string;
   url: string;
@@ -70,6 +97,16 @@ export class GiteaService {
   }
 
   /**
+   * Throw if tea CLI is not installed
+   */
+  private async requireInstalled(): Promise<void> {
+    const installed = await this.isInstalled();
+    if (!installed) {
+      throw new TeaCliNotFoundError();
+    }
+  }
+
+  /**
    * Check if tea CLI has any configured logins
    */
   async isAuthenticated(): Promise<boolean> {
@@ -125,15 +162,33 @@ export class GiteaService {
       const result = await execAsync(fullCommand, {
         encoding: 'utf8',
         cwd: options?.cwd,
+        timeout: 30000, // 30 second timeout for network operations
       });
       return {
         stdout: String(result.stdout),
         stderr: String(result.stderr),
       };
     } catch (error: any) {
-      // Log error but re-throw for caller to handle
-      log.error('tea CLI command failed:', fullCommand, error.message);
-      throw error;
+      const stderr = String(error.stderr || '');
+      const stdout = String(error.stdout || '');
+
+      // Check for login not found
+      if (stderr.includes('login') && stderr.includes('not found')) {
+        throw new TeaLoginNotConfiguredError(options?.teaLogin);
+      }
+
+      // Check for network errors
+      if (stderr.includes('connection refused') ||
+          stderr.includes('no such host') ||
+          stderr.includes('timeout') ||
+          error.code === 'ETIMEDOUT') {
+        const urlMatch = stderr.match(/https?:\/\/[^\s]+/);
+        throw new GiteaNetworkError(urlMatch?.[0] || 'unknown', error);
+      }
+
+      // Log error but re-throw with context
+      console.error('tea CLI command failed:', fullCommand, error.message);
+      throw new Error(`tea CLI error: ${stderr || stdout || error.message}`);
     }
   }
 
