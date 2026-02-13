@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Input } from './ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger } from './ui/select';
-import { Search } from 'lucide-react';
+import { Search, AlertCircle, RefreshCw } from 'lucide-react';
 import giteaLogo from '../../assets/images/gitea.png';
 import { Separator } from './ui/separator';
 import { Badge } from './ui/badge';
@@ -40,6 +40,7 @@ export const GiteaIssueSelector: React.FC<GiteaIssueSelectorProps> = ({
   const [availableIssues, setAvailableIssues] = useState<GiteaIssueSummary[]>([]);
   const [isLoadingIssues, setIsLoadingIssues] = useState(false);
   const [issueListError, setIssueListError] = useState<string | null>(null);
+  const [issueListErrorCode, setIssueListErrorCode] = useState<string | null>(null);
   const [hasRequestedIssues, setHasRequestedIssues] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [searchResults, setSearchResults] = useState<GiteaIssueSummary[]>([]);
@@ -64,6 +65,7 @@ export const GiteaIssueSelector: React.FC<GiteaIssueSelectorProps> = ({
       setAvailableIssues([]);
       setHasRequestedIssues(false);
       setIssueListError(null);
+      setIssueListErrorCode(null);
       setIsLoadingIssues(false);
       setSearchTerm('');
       setSearchResults([]);
@@ -77,12 +79,18 @@ export const GiteaIssueSelector: React.FC<GiteaIssueSelectorProps> = ({
     if (!canListGitea) return;
 
     setIsLoadingIssues(true);
+    setIssueListError(null);
+    setIssueListErrorCode(null);
     try {
       const result = await api.giteaListIssues({ projectPath, limit: 50, teaLogin });
       if (!isMountedRef.current) return;
-      if (!result?.success) throw new Error(result?.error || 'Failed to load Gitea issues.');
+      if (!result?.success) {
+        setIssueListErrorCode(result?.errorCode ?? 'UNKNOWN');
+        throw new Error(result?.error || 'Failed to load Gitea issues.');
+      }
       setAvailableIssues(result.issues ?? []);
       setIssueListError(null);
+      setIssueListErrorCode(null);
     } catch (error) {
       if (!isMountedRef.current) return;
       setAvailableIssues([]);
@@ -202,8 +210,28 @@ export const GiteaIssueSelector: React.FC<GiteaIssueSelectorProps> = ({
               <Spinner />
             </div>
           ) : issueListError ? (
-            <div className="px-2 py-4 text-center text-sm text-destructive">
-              {issueListError}
+            <div className="space-y-2 px-2 py-4">
+              <div className="flex items-center gap-2 text-sm text-destructive">
+                <AlertCircle className="h-4 w-4" />
+                {issueListError}
+              </div>
+              {issueListErrorCode === 'TEA_NOT_FOUND' && (
+                <div className="text-xs text-muted-foreground">
+                  <code className="rounded bg-muted px-1 py-0.5">go install code.gitea.io/tea@latest</code>
+                </div>
+              )}
+              {issueListErrorCode === 'LOGIN_NOT_CONFIGURED' && (
+                <div className="text-xs text-muted-foreground">
+                  <code className="rounded bg-muted px-1 py-0.5">tea login add</code>
+                </div>
+              )}
+              <button
+                onClick={() => void loadIssues()}
+                className="flex items-center gap-1 text-xs text-primary hover:underline"
+              >
+                <RefreshCw className="h-3 w-3" />
+                Retry
+              </button>
             </div>
           ) : noIssuesAvailable ? (
             <div className="px-2 py-4 text-center text-sm text-muted-foreground">
