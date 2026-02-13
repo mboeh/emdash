@@ -40,6 +40,14 @@ export interface GiteaPullRequest {
   user?: { login: string };
 }
 
+export interface CreateGiteaPROptions {
+  title: string;
+  description?: string;
+  base?: string;
+  head?: string;
+  teaLogin?: string;
+}
+
 // Raw response from `tea login list --output json` CLI command
 interface RawGiteaLogin {
   name?: string;
@@ -283,6 +291,82 @@ export class GiteaService {
         ? { login: typeof item.author === 'string' ? item.author : item.author.login || '' }
         : undefined,
     };
+  }
+
+  /**
+   * Create a pull request on Gitea
+   */
+  async createPullRequest(
+    repoPath: string,
+    options: CreateGiteaPROptions
+  ): Promise<{ success: boolean; url?: string; error?: string }> {
+    const { title, description, base, head, teaLogin } = options;
+
+    try {
+      // Build tea pulls create command
+      const flags: string[] = [];
+      flags.push(`--title ${JSON.stringify(title)}`);
+
+      if (description) {
+        flags.push(`--description ${JSON.stringify(description)}`);
+      }
+
+      if (base) {
+        flags.push(`--base ${JSON.stringify(base)}`);
+      }
+
+      if (head) {
+        flags.push(`--head ${JSON.stringify(head)}`);
+      }
+
+      // Add output json to get the PR URL
+      flags.push('--output json');
+
+      const { stdout } = await this.execTea(
+        `pulls create ${flags.join(' ')}`,
+        { cwd: repoPath, teaLogin }
+      );
+
+      // Parse the JSON response to get PR URL
+      try {
+        const result = JSON.parse(stdout || '{}');
+        const prUrl = result.url || result.html_url || '';
+
+        if (prUrl) {
+          return { success: true, url: prUrl };
+        }
+
+        // If no URL in response but command succeeded, return success
+        return { success: true };
+      } catch {
+        // If JSON parsing fails but command succeeded, check if URL is in raw output
+        const urlMatch = stdout.match(/https?:\/\/[^\s]+\/pulls?\/\d+/);
+        if (urlMatch) {
+          return { success: true, url: urlMatch[0] };
+        }
+        return { success: true };
+      }
+    } catch (error: any) {
+      const errorMessage = error?.message || error?.stderr || String(error);
+
+      // Check for "PR already exists" scenario
+      if (
+        errorMessage.includes('already exists') ||
+        errorMessage.includes('already has') ||
+        errorMessage.includes('pull request for branch')
+      ) {
+        return {
+          success: false,
+          error: 'A pull request already exists for this branch',
+        };
+      }
+
+      console.error('Failed to create Gitea PR:', errorMessage);
+      return {
+        success: false,
+        error: errorMessage || 'Failed to create pull request',
+      };
+    }
   }
 }
 
