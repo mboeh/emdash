@@ -1,6 +1,6 @@
 import { ipcMain } from 'electron';
 import { log } from '../lib/logger';
-import { giteaService, type GiteaIssue, type GiteaPullRequest, type CreateGiteaPROptions } from '../services/GiteaService';
+import { giteaService, type GiteaIssue, type GiteaPullRequest } from '../services/GiteaService';
 
 export function registerGiteaIpc() {
   // Status: Check if tea CLI is installed and has logins

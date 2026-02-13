@@ -401,6 +401,40 @@ describe('GiteaService', () => {
       const loginCmd = execCalls.find((cmd) => cmd.includes('pulls create') && cmd.includes('--login'));
       expect(loginCmd).toBeUndefined();
     });
+
+    it('returns error when PR already exists', async () => {
+      mockExecResponse['tea pulls create --title "Duplicate PR" --output json'] = {
+        stdout: '',
+        shouldError: true,
+      };
+
+      const service = new GiteaService();
+      // Mock the execTea method to throw an error with "already exists"
+      (service as any).execTea = vi.fn().mockRejectedValue(
+        new Error('a pull request already exists for this branch')
+      );
+
+      const result = await service.createPullRequest('/path/to/repo', {
+        title: 'Duplicate PR',
+      });
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe('A pull request already exists for this branch');
+    });
+
+    it('extracts URL from non-JSON output using regex fallback', async () => {
+      mockExecResponse['tea pulls create --title "No JSON Response" --output json'] = {
+        stdout: 'Created PR: https://gitea.example.com/owner/repo/pulls/42',
+      };
+
+      const service = new GiteaService();
+      const result = await service.createPullRequest('/path/to/repo', {
+        title: 'No JSON Response',
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.url).toBe('https://gitea.example.com/owner/repo/pulls/42');
+    });
   });
 
   describe('execTea with teaLogin', () => {
