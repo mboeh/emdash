@@ -239,6 +239,51 @@ export class GiteaService {
         : undefined,
     };
   }
+
+  /**
+   * List open pull requests for a repository
+   */
+  async getPullRequests(
+    repoPath: string,
+    teaLogin?: string
+  ): Promise<GiteaPullRequest[]> {
+    try {
+      const { stdout } = await this.execTea(
+        `pulls list --state open --output json`,
+        { cwd: repoPath, teaLogin }
+      );
+
+      const list = JSON.parse(stdout || '[]');
+      if (!Array.isArray(list)) return [];
+
+      return list.map((item: any) => this.mapPullRequest(item));
+    } catch (error) {
+      log.error('Failed to list Gitea pull requests:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Map tea CLI pull request output to GiteaPullRequest interface
+   */
+  private mapPullRequest(item: any): GiteaPullRequest {
+    return {
+      number: item.index ?? item.number ?? 0,
+      title: item.title || '',
+      head: {
+        ref: item.head?.name || item.head?.ref || item.head || '',
+      },
+      base: {
+        ref: item.base?.name || item.base?.ref || item.base || '',
+      },
+      html_url: item.url || '',
+      draft: item.draft ?? false,
+      updated_at: item.updated || item.updated_at || undefined,
+      user: item.author
+        ? { login: typeof item.author === 'string' ? item.author : item.author.login || '' }
+        : undefined,
+    };
+  }
 }
 
 export const giteaService = new GiteaService();
