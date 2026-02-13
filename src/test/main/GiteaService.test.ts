@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { promisify } from 'util';
 
+// Mock state for controlling CLI responses
+let mockLoginResponse: string | null = null;
+let mockLoginError: boolean = false;
 const execCalls: string[] = [];
 
 vi.mock('child_process', () => {
@@ -21,10 +24,18 @@ vi.mock('child_process', () => {
     if (command === 'tea --version') {
       respond('tea version 0.9.2');
     } else if (command === 'tea login list --output json') {
-      respond(JSON.stringify([
-        { name: 'gitea.example.com', url: 'https://gitea.example.com', active: true },
-        { name: 'work-gitea', url: 'https://git.work.com', active: false },
-      ]));
+      // Use mock state to allow per-test behavior
+      if (mockLoginError) {
+        respond('', true);
+      } else if (mockLoginResponse !== null) {
+        respond(mockLoginResponse);
+      } else {
+        // Default response with two logins
+        respond(JSON.stringify([
+          { name: 'gitea.example.com', url: 'https://gitea.example.com', active: true },
+          { name: 'work-gitea', url: 'https://git.work.com', active: false },
+        ]));
+      }
     } else {
       respond('');
     }
@@ -55,6 +66,8 @@ import { GiteaService } from '../../main/services/GiteaService';
 describe('GiteaService', () => {
   beforeEach(() => {
     execCalls.length = 0;
+    mockLoginResponse = null;
+    mockLoginError = false;
   });
 
   describe('isInstalled', () => {
@@ -88,22 +101,18 @@ describe('GiteaService', () => {
       expect(execCalls.find((cmd) => cmd === 'tea login list --output json')).toBeDefined();
     });
 
-    it('returns empty array when no logins configured', async () => {
+    it('returns empty array when CLI returns empty list', async () => {
+      mockLoginResponse = '[]';
       const service = new GiteaService();
-
-      // Mock the getLogins to return empty
-      vi.spyOn(service, 'getLogins').mockResolvedValueOnce([]);
 
       const result = await service.getLogins();
 
       expect(result).toEqual([]);
     });
 
-    it('returns empty array on error', async () => {
+    it('returns empty array when CLI command fails', async () => {
+      mockLoginError = true;
       const service = new GiteaService();
-
-      // Mock getLogins to handle error gracefully
-      vi.spyOn(service, 'getLogins').mockResolvedValueOnce([]);
 
       const result = await service.getLogins();
 
@@ -121,9 +130,8 @@ describe('GiteaService', () => {
     });
 
     it('returns false when no logins exist', async () => {
+      mockLoginResponse = '[]';
       const service = new GiteaService();
-
-      vi.spyOn(service, 'getLogins').mockResolvedValueOnce([]);
 
       const result = await service.isAuthenticated();
 
@@ -141,11 +149,10 @@ describe('GiteaService', () => {
     });
 
     it('returns null when no active login', async () => {
-      const service = new GiteaService();
-
-      vi.spyOn(service, 'getLogins').mockResolvedValueOnce([
+      mockLoginResponse = JSON.stringify([
         { name: 'inactive', url: 'https://a.com', active: false },
       ]);
+      const service = new GiteaService();
 
       const result = await service.getActiveLogin();
 

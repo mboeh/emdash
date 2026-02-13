@@ -1,5 +1,6 @@
 import { exec } from 'child_process';
 import { promisify } from 'util';
+import { log } from '../lib/logger';
 
 const execAsync = promisify(exec);
 
@@ -39,6 +40,14 @@ export interface GiteaPullRequest {
   user?: { login: string };
 }
 
+// Raw response from `tea login list --output json` CLI command
+interface RawGiteaLogin {
+  name?: string;
+  url?: string;
+  active?: boolean;
+  [key: string]: unknown;
+}
+
 export class GiteaService {
   /**
    * Check if tea CLI is installed
@@ -72,13 +81,13 @@ export class GiteaService {
       const { stdout } = await execAsync('tea login list --output json');
       const logins = JSON.parse(stdout || '[]');
       if (!Array.isArray(logins)) return [];
-      return logins.map((login: any) => ({
+      return logins.map((login: RawGiteaLogin) => ({
         name: login.name || '',
         url: login.url || '',
         active: !!login.active,
       }));
     } catch (error) {
-      console.error('Failed to get tea logins:', error);
+      log.error('Failed to get tea logins:', error);
       return [];
     }
   }
