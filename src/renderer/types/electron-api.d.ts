@@ -605,11 +605,14 @@ declare global {
         draft?: boolean;
         web?: boolean;
         fill?: boolean;
+        forgeType?: 'github' | 'gitea' | null;
+        teaLogin?: string;
       }) => Promise<{
         success: boolean;
         url?: string;
-        output?: string;
         error?: string;
+        output?: string;
+        code?: string;
       }>;
       mergeToMain: (args: { taskPath: string }) => Promise<{
         success: boolean;
@@ -990,6 +993,18 @@ declare global {
           updated_at?: string;
           user?: { login: string };
         }>;
+        error?: string;
+      }>;
+      giteaCreatePullRequest: (args: {
+        projectPath: string;
+        title: string;
+        description?: string;
+        base?: string;
+        head?: string;
+        teaLogin?: string;
+      }) => Promise<{
+        success: boolean;
+        url?: string;
         error?: string;
       }>;
       // Linear integration
