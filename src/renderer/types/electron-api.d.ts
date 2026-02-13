@@ -914,9 +914,12 @@ declare global {
       githubLogout: () => Promise<void>;
       // Gitea/Forgejo integration
       giteaGetStatus: () => Promise<{
+        success: boolean;
         installed: boolean;
         authenticated: boolean;
         logins: string[];
+        error?: string;
+        errorCode?: 'TEA_NOT_FOUND' | 'LOGIN_NOT_CONFIGURED' | 'NETWORK_ERROR' | 'UNKNOWN';
       }>;
       giteaGetLogins: () => Promise<{
         success: boolean;
@@ -940,6 +943,7 @@ declare global {
           labels?: Array<{ name: string; color: string }>;
         }>;
         error?: string;
+        errorCode?: 'TEA_NOT_FOUND' | 'LOGIN_NOT_CONFIGURED' | 'NETWORK_ERROR' | 'UNKNOWN';
       }>;
       giteaSearchIssues: (args: {
         projectPath: string;
@@ -959,6 +963,7 @@ declare global {
           labels?: Array<{ name: string; color: string }>;
         }>;
         error?: string;
+        errorCode?: 'TEA_NOT_FOUND' | 'LOGIN_NOT_CONFIGURED' | 'NETWORK_ERROR' | 'UNKNOWN';
       }>;
       giteaGetIssue: (args: {
         projectPath: string;
@@ -977,6 +982,7 @@ declare global {
           labels?: Array<{ name: string; color: string }>;
         };
         error?: string;
+        errorCode?: 'TEA_NOT_FOUND' | 'LOGIN_NOT_CONFIGURED' | 'NETWORK_ERROR' | 'UNKNOWN';
       }>;
       giteaListPullRequests: (args: {
         projectPath: string;
@@ -994,6 +1000,7 @@ declare global {
           user?: { login: string };
         }>;
         error?: string;
+        errorCode?: 'TEA_NOT_FOUND' | 'LOGIN_NOT_CONFIGURED' | 'NETWORK_ERROR' | 'UNKNOWN';
       }>;
       giteaCreatePullRequest: (args: {
         projectPath: string;
