@@ -39,6 +39,12 @@ export interface Project {
     repository: string;
     connected: boolean;
   };
+  forgeType?: 'github' | 'gitea' | null;
+  giteaInfo?: {
+    repository: string;
+    connected: boolean;
+    teaLogin?: string;
+  };
   createdAt: string;
   updatedAt: string;
 }
@@ -153,6 +159,10 @@ export class DatabaseService {
     );
     const githubRepository = project.githubInfo?.repository ?? null;
     const githubConnected = project.githubInfo?.connected ? 1 : 0;
+    const forgeType = project.forgeType ?? null;
+    const giteaRepository = project.giteaInfo?.repository ?? null;
+    const giteaConnected = project.giteaInfo?.connected ? 1 : 0;
+    const teaLogin = project.giteaInfo?.teaLogin ?? null;
 
     // Clean up stale rows that would conflict on id or path but not both.
     // This prevents unique constraint errors when re-adding a deleted project.
@@ -176,6 +186,10 @@ export class DatabaseService {
         baseRef: baseRef ?? null,
         githubRepository,
         githubConnected,
+        forgeType,
+        giteaRepository,
+        giteaConnected,
+        teaLogin,
         sshConnectionId: project.sshConnectionId ?? null,
         isRemote: project.isRemote ? 1 : 0,
         remotePath: project.remotePath ?? null,
@@ -190,6 +204,10 @@ export class DatabaseService {
           baseRef: baseRef ?? null,
           githubRepository,
           githubConnected,
+          forgeType,
+          giteaRepository,
+          giteaConnected,
+          teaLogin,
           sshConnectionId: project.sshConnectionId ?? null,
           isRemote: project.isRemote ? 1 : 0,
           remotePath: project.remotePath ?? null,
@@ -883,6 +901,14 @@ export class DatabaseService {
         ? {
             repository: row.githubRepository,
             connected: !!row.githubConnected,
+          }
+        : undefined,
+      forgeType: row.forgeType as Project['forgeType'],
+      giteaInfo: row.giteaRepository
+        ? {
+            repository: row.giteaRepository,
+            connected: !!row.giteaConnected,
+            teaLogin: row.teaLogin ?? undefined,
           }
         : undefined,
       createdAt: row.createdAt,
