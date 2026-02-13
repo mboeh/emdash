@@ -9,6 +9,7 @@ export interface Project {
   sshConnectionId?: string | null;
   remotePath?: string | null;
   repoKey?: string;
+  forgeType?: 'github' | 'gitea' | null;
   gitInfo: {
     isGitRepo: boolean;
     remote?: string;
@@ -18,6 +19,11 @@ export interface Project {
   githubInfo?: {
     repository: string;
     connected: boolean;
+  };
+  giteaInfo?: {
+    repository: string;
+    connected: boolean;
+    teaLogin?: string;
   };
   tasks?: Task[];
 }
