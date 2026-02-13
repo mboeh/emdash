@@ -361,7 +361,7 @@ export class GiteaService {
         };
       }
 
-      console.error('Failed to create Gitea PR:', errorMessage);
+      log.error('Failed to create Gitea PR:', errorMessage);
       return {
         success: false,
         error: errorMessage || 'Failed to create pull request',

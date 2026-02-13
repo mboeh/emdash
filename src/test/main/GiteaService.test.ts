@@ -41,6 +41,16 @@ vi.mock('child_process', () => {
     } else if (mockExecResponse[command]) {
       const mock = mockExecResponse[command];
       respond(mock.stdout, mock.shouldError ?? false);
+    } else if (command.includes('pulls create')) {
+      // Generic handler for pulls create commands - return default PR response
+      const response = { index: 1, url: 'https://gitea.example.com/owner/repo/pulls/1' };
+      respond(JSON.stringify(response));
+    } else if (command.includes('pulls list')) {
+      // Generic handler for pulls list commands
+      respond(JSON.stringify([]));
+    } else if (command.includes('issues list')) {
+      // Generic handler for issues list commands
+      respond(JSON.stringify([]));
     } else {
       respond('');
     }
@@ -275,6 +285,121 @@ describe('GiteaService', () => {
       const service = new GiteaService();
       const result = await service.getPullRequests('/invalid/path');
       expect(result).toEqual([]);
+    });
+  });
+
+  describe('createPullRequest', () => {
+    it('returns success with URL when PR is created successfully', async () => {
+      const service = new GiteaService();
+      const result = await service.createPullRequest('/path/to/repo', {
+        title: 'Add new feature',
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.url).toBe('https://gitea.example.com/owner/repo/pulls/1');
+    });
+
+    it('returns success with URL when PR response includes url', async () => {
+      const service = new GiteaService();
+      const result = await service.createPullRequest('/path/to/repo', {
+        title: 'Fix bug',
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.url).toBeDefined();
+    });
+
+    it('includes optional description parameter in command', async () => {
+      const service = new GiteaService();
+      const result = await service.createPullRequest('/path/to/repo', {
+        title: 'Feature',
+        description: 'Detailed description',
+      });
+
+      expect(result.success).toBe(true);
+      const descCmd = execCalls.find((cmd) => cmd.includes('pulls create') && cmd.includes('--description'));
+      expect(descCmd).toBeDefined();
+    });
+
+    it('includes optional base parameter in command', async () => {
+      const service = new GiteaService();
+      const result = await service.createPullRequest('/path/to/repo', {
+        title: 'Feature',
+        base: 'develop',
+      });
+
+      expect(result.success).toBe(true);
+      const baseCmd = execCalls.find((cmd) => cmd.includes('pulls create') && cmd.includes('--base'));
+      expect(baseCmd).toBeDefined();
+    });
+
+    it('includes optional head parameter in command', async () => {
+      const service = new GiteaService();
+      const result = await service.createPullRequest('/path/to/repo', {
+        title: 'Feature',
+        head: 'feature-branch',
+      });
+
+      expect(result.success).toBe(true);
+      const headCmd = execCalls.find((cmd) => cmd.includes('pulls create') && cmd.includes('--head'));
+      expect(headCmd).toBeDefined();
+    });
+
+    it('includes all parameters when provided', async () => {
+      const service = new GiteaService();
+      const result = await service.createPullRequest('/path/to/repo', {
+        title: 'Complete PR',
+        description: 'Full description',
+        base: 'main',
+        head: 'feature-branch',
+      });
+
+      expect(result.success).toBe(true);
+      const fullCmd = execCalls.find(
+        (cmd) =>
+          cmd.includes('pulls create') &&
+          cmd.includes('--title') &&
+          cmd.includes('--description') &&
+          cmd.includes('--base') &&
+          cmd.includes('--head')
+      );
+      expect(fullCmd).toBeDefined();
+    });
+
+    it('returns success even when command succeeds without URL in response', async () => {
+      const service = new GiteaService();
+      const result = await service.createPullRequest('/path/to/repo', {
+        title: 'No URL response',
+      });
+
+      expect(result.success).toBe(true);
+    });
+
+    it('includes teaLogin parameter in command when provided', async () => {
+      const service = new GiteaService();
+      const result = await service.createPullRequest('/path/to/repo', {
+        title: 'Feature',
+        teaLogin: 'my-gitea-server',
+      });
+
+      expect(result.success).toBe(true);
+      const loginCmd = execCalls.find(
+        (cmd) =>
+          cmd.includes('pulls create') && cmd.includes('--login') && cmd.includes('my-gitea-server')
+      );
+      expect(loginCmd).toBeDefined();
+    });
+
+    it('does not include teaLogin flag when not provided', async () => {
+      const service = new GiteaService();
+      execCalls.length = 0;
+      const result = await service.createPullRequest('/path/to/repo', {
+        title: 'Feature',
+      });
+
+      expect(result.success).toBe(true);
+      const loginCmd = execCalls.find((cmd) => cmd.includes('pulls create') && cmd.includes('--login'));
+      expect(loginCmd).toBeUndefined();
     });
   });
 
