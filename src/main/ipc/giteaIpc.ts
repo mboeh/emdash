@@ -1,6 +1,6 @@
 import { ipcMain } from 'electron';
 import { log } from '../lib/logger';
-import { giteaService, type GiteaIssue, type GiteaPullRequest } from '../services/GiteaService';
+import { giteaService, type GiteaIssue, type GiteaPullRequest, type CreateGiteaPROptions } from '../services/GiteaService';
 
 export function registerGiteaIpc() {
   // Status: Check if tea CLI is installed and has logins
@@ -124,6 +124,46 @@ export function registerGiteaIpc() {
       } catch (error) {
         log.error('Failed to list Gitea pull requests:', error);
         const message = error instanceof Error ? error.message : 'Unable to list pull requests';
+        return { success: false, error: message };
+      }
+    }
+  );
+
+  // Create pull request
+  ipcMain.handle(
+    'gitea:createPullRequest',
+    async (
+      _,
+      args: {
+        projectPath: string;
+        title: string;
+        description?: string;
+        base?: string;
+        head?: string;
+        teaLogin?: string;
+      }
+    ): Promise<{ success: boolean; url?: string; error?: string }> => {
+      const { projectPath, title, description, base, head, teaLogin } = args || {};
+
+      if (!projectPath) {
+        return { success: false, error: 'Project path is required' };
+      }
+      if (!title) {
+        return { success: false, error: 'PR title is required' };
+      }
+
+      try {
+        const result = await giteaService.createPullRequest(projectPath, {
+          title,
+          description,
+          base,
+          head,
+          teaLogin,
+        });
+        return result;
+      } catch (error) {
+        log.error('Failed to create Gitea pull request:', error);
+        const message = error instanceof Error ? error.message : 'Unable to create pull request';
         return { success: false, error: message };
       }
     }
