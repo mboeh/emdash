@@ -909,6 +909,89 @@ declare global {
         error?: string;
       }>;
       githubLogout: () => Promise<void>;
+      // Gitea/Forgejo integration
+      giteaGetStatus: () => Promise<{
+        installed: boolean;
+        authenticated: boolean;
+        logins: string[];
+      }>;
+      giteaGetLogins: () => Promise<{
+        success: boolean;
+        logins?: Array<{ name: string; url: string; active: boolean }>;
+        error?: string;
+      }>;
+      giteaListIssues: (args: {
+        projectPath: string;
+        limit?: number;
+        teaLogin?: string;
+      }) => Promise<{
+        success: boolean;
+        issues?: Array<{
+          number: number;
+          title: string;
+          body?: string;
+          state: string;
+          html_url: string;
+          updated_at?: string;
+          assignees?: Array<{ login: string }>;
+          labels?: Array<{ name: string; color: string }>;
+        }>;
+        error?: string;
+      }>;
+      giteaSearchIssues: (args: {
+        projectPath: string;
+        searchTerm: string;
+        limit?: number;
+        teaLogin?: string;
+      }) => Promise<{
+        success: boolean;
+        issues?: Array<{
+          number: number;
+          title: string;
+          body?: string;
+          state: string;
+          html_url: string;
+          updated_at?: string;
+          assignees?: Array<{ login: string }>;
+          labels?: Array<{ name: string; color: string }>;
+        }>;
+        error?: string;
+      }>;
+      giteaGetIssue: (args: {
+        projectPath: string;
+        issueNumber: number;
+        teaLogin?: string;
+      }) => Promise<{
+        success: boolean;
+        issue?: {
+          number: number;
+          title: string;
+          body?: string;
+          state: string;
+          html_url: string;
+          updated_at?: string;
+          assignees?: Array<{ login: string }>;
+          labels?: Array<{ name: string; color: string }>;
+        };
+        error?: string;
+      }>;
+      giteaListPullRequests: (args: {
+        projectPath: string;
+        teaLogin?: string;
+      }) => Promise<{
+        success: boolean;
+        prs?: Array<{
+          number: number;
+          title: string;
+          head: { ref: string };
+          base: { ref: string };
+          html_url: string;
+          draft?: boolean;
+          updated_at?: string;
+          user?: { login: string };
+        }>;
+        error?: string;
+      }>;
       // Linear integration
       linearCheckConnection?: () => Promise<{
         connected: boolean;
