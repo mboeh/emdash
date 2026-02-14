@@ -7,8 +7,6 @@ import { Separator } from './ui/separator';
 import { Badge } from './ui/badge';
 import { Spinner } from './ui/spinner';
 import { type GiteaIssueSummary, type GiteaIssueLink } from '../types/gitea';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
-import { GiteaIssuePreviewTooltip } from './GiteaIssuePreviewTooltip';
 
 interface GiteaIssueSelectorProps {
   projectPath: string;
@@ -252,50 +250,38 @@ export const GiteaIssueSelector: React.FC<GiteaIssueSelectorProps> = ({
                 const isDisabled = linkedIssueMode === 'disable' && isLinked;
 
                 return (
-                  <TooltipProvider key={issue.number} delayDuration={500}>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <SelectItem
-                          value={String(issue.number)}
-                          disabled={isDisabled}
-                          className="cursor-pointer"
+                  <SelectItem
+                    key={issue.number}
+                    value={String(issue.number)}
+                    disabled={isDisabled}
+                    className="cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="shrink-0 text-xs text-muted-foreground">
+                        #{issue.number}
+                      </span>
+                      <span className="truncate">{issue.title}</span>
+                      {issue.labels?.slice(0, 2).map((label, i) => (
+                        <Badge
+                          key={i}
+                          variant="outline"
+                          className="ml-1 text-xs"
+                          style={
+                            label.color
+                              ? { borderColor: `#${label.color}`, color: `#${label.color}` }
+                              : undefined
+                          }
                         >
-                          <div className="flex items-center gap-2">
-                            <span className="shrink-0 text-xs text-muted-foreground">
-                              #{issue.number}
-                            </span>
-                            <span className="truncate">{issue.title}</span>
-                            {issue.labels?.slice(0, 2).map((label, i) => (
-                              <Badge
-                                key={i}
-                                variant="outline"
-                                className="ml-1 text-xs"
-                                style={
-                                  label.color
-                                    ? { borderColor: `#${label.color}`, color: `#${label.color}` }
-                                    : undefined
-                                }
-                              >
-                                {label.name}
-                              </Badge>
-                            ))}
-                            {isLinked && linkedTask && (
-                              <span className="ml-auto text-xs text-muted-foreground">
-                                → {linkedTask.taskName}
-                              </span>
-                            )}
-                          </div>
-                        </SelectItem>
-                      </TooltipTrigger>
-                      <TooltipContent side="right" align="start" className="p-0">
-                        <GiteaIssuePreviewTooltip
-                          projectPath={projectPath}
-                          issueNumber={issue.number}
-                          teaLogin={teaLogin}
-                        />
-                      </TooltipContent>
-                    </Tooltip>
-                  </TooltipProvider>
+                          {label.name}
+                        </Badge>
+                      ))}
+                      {isLinked && linkedTask && (
+                        <span className="ml-auto text-xs text-muted-foreground">
+                          → {linkedTask.taskName}
+                        </span>
+                      )}
+                    </div>
+                  </SelectItem>
                 );
               })}
               {hasMore && (
