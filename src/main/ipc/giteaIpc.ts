@@ -41,7 +41,13 @@ export function registerGiteaIpc() {
       };
     } catch (error) {
       log.error('Failed to get Gitea status:', error);
-      return { success: false, installed: false, authenticated: false, logins: [], ...classifyError(error) };
+      return {
+        success: false,
+        installed: false,
+        authenticated: false,
+        logins: [],
+        ...classifyError(error),
+      };
     }
   });
 
@@ -94,7 +100,12 @@ export function registerGiteaIpc() {
       }
 
       try {
-        const issues = await giteaService.searchIssues(projectPath, searchTerm, limit ?? 20, teaLogin);
+        const issues = await giteaService.searchIssues(
+          projectPath,
+          searchTerm,
+          limit ?? 20,
+          teaLogin
+        );
         return { success: true, issues };
       } catch (error) {
         log.error('Failed to search Gitea issues:', error);
@@ -134,7 +145,12 @@ export function registerGiteaIpc() {
     async (
       _,
       args: { projectPath: string; teaLogin?: string }
-    ): Promise<{ success: boolean; prs?: GiteaPullRequest[]; error?: string; errorCode?: string }> => {
+    ): Promise<{
+      success: boolean;
+      prs?: GiteaPullRequest[];
+      error?: string;
+      errorCode?: string;
+    }> => {
       const { projectPath, teaLogin } = args || {};
       if (!projectPath) {
         return { success: false, error: 'Project path is required' };

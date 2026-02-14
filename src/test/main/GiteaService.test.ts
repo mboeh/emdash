@@ -13,7 +13,12 @@ vi.mock('child_process', () => {
     const cb = typeof options === 'function' ? options : callback;
     execCalls.push(command);
 
-    const respond = (stdout: string, shouldError: boolean = false, stderr: string = '', errorCode?: string) => {
+    const respond = (
+      stdout: string,
+      shouldError: boolean = false,
+      stderr: string = '',
+      errorCode?: string
+    ) => {
       setImmediate(() => {
         if (shouldError) {
           const error: any = new Error('Command failed');
@@ -37,10 +42,12 @@ vi.mock('child_process', () => {
         respond(mockLoginResponse);
       } else {
         // Default response with two logins
-        respond(JSON.stringify([
-          { name: 'gitea.example.com', url: 'https://gitea.example.com', active: true },
-          { name: 'work-gitea', url: 'https://git.work.com', active: false },
-        ]));
+        respond(
+          JSON.stringify([
+            { name: 'gitea.example.com', url: 'https://gitea.example.com', active: true },
+            { name: 'work-gitea', url: 'https://git.work.com', active: false },
+          ])
+        );
       }
     } else if (mockExecResponse[command]) {
       const mock = mockExecResponse[command];
@@ -239,13 +246,12 @@ describe('GiteaService', () => {
 
   describe('searchIssues', () => {
     it('searches issues with keyword', async () => {
-      const mockIssues = [
-        { index: 1, title: 'Bug: Login issue', state: 'open', url: '' },
-      ];
+      const mockIssues = [{ index: 1, title: 'Bug: Login issue', state: 'open', url: '' }];
 
-      mockExecResponse['tea issues list --state open --keyword "login" --limit 20 --output json'] = {
-        stdout: JSON.stringify(mockIssues),
-      };
+      mockExecResponse['tea issues list --state open --keyword "login" --limit 20 --output json'] =
+        {
+          stdout: JSON.stringify(mockIssues),
+        };
 
       const service = new GiteaService();
       const result = await service.searchIssues('/path/to/repo', 'login');
@@ -329,7 +335,9 @@ describe('GiteaService', () => {
       });
 
       expect(result.success).toBe(true);
-      const descCmd = execCalls.find((cmd) => cmd.includes('pulls create') && cmd.includes('--description'));
+      const descCmd = execCalls.find(
+        (cmd) => cmd.includes('pulls create') && cmd.includes('--description')
+      );
       expect(descCmd).toBeDefined();
     });
 
@@ -341,7 +349,9 @@ describe('GiteaService', () => {
       });
 
       expect(result.success).toBe(true);
-      const baseCmd = execCalls.find((cmd) => cmd.includes('pulls create') && cmd.includes('--base'));
+      const baseCmd = execCalls.find(
+        (cmd) => cmd.includes('pulls create') && cmd.includes('--base')
+      );
       expect(baseCmd).toBeDefined();
     });
 
@@ -353,7 +363,9 @@ describe('GiteaService', () => {
       });
 
       expect(result.success).toBe(true);
-      const headCmd = execCalls.find((cmd) => cmd.includes('pulls create') && cmd.includes('--head'));
+      const headCmd = execCalls.find(
+        (cmd) => cmd.includes('pulls create') && cmd.includes('--head')
+      );
       expect(headCmd).toBeDefined();
     });
 
@@ -410,7 +422,9 @@ describe('GiteaService', () => {
       });
 
       expect(result.success).toBe(true);
-      const loginCmd = execCalls.find((cmd) => cmd.includes('pulls create') && cmd.includes('--login'));
+      const loginCmd = execCalls.find(
+        (cmd) => cmd.includes('pulls create') && cmd.includes('--login')
+      );
       expect(loginCmd).toBeUndefined();
     });
 
@@ -422,9 +436,9 @@ describe('GiteaService', () => {
 
       const service = new GiteaService();
       // Mock the execTea method to throw an error with "already exists"
-      (service as any).execTea = vi.fn().mockRejectedValue(
-        new Error('a pull request already exists for this branch')
-      );
+      (service as any).execTea = vi
+        .fn()
+        .mockRejectedValue(new Error('a pull request already exists for this branch'));
 
       const result = await service.createPullRequest('/path/to/repo', {
         title: 'Duplicate PR',
@@ -453,7 +467,9 @@ describe('GiteaService', () => {
     it('includes --login flag when teaLogin is provided', async () => {
       const mockIssues = [{ index: 1, title: 'Test', state: 'open', url: '' }];
 
-      mockExecResponse['tea issues list --state open --limit 50 --output json --login "my-gitea-server"'] = {
+      mockExecResponse[
+        'tea issues list --state open --limit 50 --output json --login "my-gitea-server"'
+      ] = {
         stdout: JSON.stringify(mockIssues),
       };
 
@@ -540,7 +556,9 @@ describe('GiteaService', () => {
         const service = new GiteaService();
 
         // Create a custom exec mock that simulates login not found error
-        mockExecResponse['tea issues list --state open --limit 50 --output json --login "test-server"'] = {
+        mockExecResponse[
+          'tea issues list --state open --limit 50 --output json --login "test-server"'
+        ] = {
           stdout: '',
           shouldError: true,
         };
@@ -573,7 +591,8 @@ describe('GiteaService', () => {
 
       it('throws GiteaNetworkError-like error when no such host appears in stderr', async () => {
         // This test verifies the error pattern matching logic
-        const testStderr = 'getaddrinfo ENOTFOUND invalid.host no such host at https://invalid.host/api';
+        const testStderr =
+          'getaddrinfo ENOTFOUND invalid.host no such host at https://invalid.host/api';
         const hasPattern = testStderr.includes('no such host');
         expect(hasPattern).toBe(true);
       });

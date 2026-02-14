@@ -385,8 +385,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
   giteaGetLogins: () => ipcRenderer.invoke('gitea:getLogins'),
   giteaListIssues: (args: { projectPath: string; limit?: number; teaLogin?: string }) =>
     ipcRenderer.invoke('gitea:issues:list', args),
-  giteaSearchIssues: (args: { projectPath: string; searchTerm: string; limit?: number; teaLogin?: string }) =>
-    ipcRenderer.invoke('gitea:issues:search', args),
+  giteaSearchIssues: (args: {
+    projectPath: string;
+    searchTerm: string;
+    limit?: number;
+    teaLogin?: string;
+  }) => ipcRenderer.invoke('gitea:issues:search', args),
   giteaGetIssue: (args: { projectPath: string; issueNumber: number; teaLogin?: string }) =>
     ipcRenderer.invoke('gitea:issues:get', args),
   giteaListPullRequests: (args: { projectPath: string; teaLogin?: string }) =>

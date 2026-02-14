@@ -452,9 +452,7 @@ export const TaskAdvancedSettings: React.FC<TaskAdvancedSettingsProps> = ({
                     />
                   </div>
                   {!isGiteaConnected && (
-                    <div className="text-xs text-muted-foreground shrink-0">
-                      Not configured
-                    </div>
+                    <div className="shrink-0 text-xs text-muted-foreground">Not configured</div>
                   )}
                 </div>
               </div>

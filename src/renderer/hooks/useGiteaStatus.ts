@@ -23,18 +23,15 @@ export function useGiteaStatus() {
     () => cachedGiteaStatus?.errorCode ?? null
   );
 
-  const syncCache = useCallback(
-    (next: GiteaStatusCache) => {
-      cachedGiteaStatus = next;
-      setInstalled(next.installed);
-      setAuthenticated(next.authenticated);
-      setLogins(next.logins);
-      setError(next.error ?? null);
-      setErrorCode(next.errorCode ?? null);
-      setIsInitialized(true);
-    },
-    []
-  );
+  const syncCache = useCallback((next: GiteaStatusCache) => {
+    cachedGiteaStatus = next;
+    setInstalled(next.installed);
+    setAuthenticated(next.authenticated);
+    setLogins(next.logins);
+    setError(next.error ?? null);
+    setErrorCode(next.errorCode ?? null);
+    setIsInitialized(true);
+  }, []);
 
   const checkStatus = useCallback(async () => {
     setIsLoading(true);

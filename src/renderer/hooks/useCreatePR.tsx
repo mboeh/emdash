@@ -271,7 +271,11 @@ export function useCreatePR() {
       toast({
         title: (
           <span className="inline-flex items-center gap-2">
-            <img src={errorLogo} alt={errorForgeName} className="h-5 w-5 rounded-sm object-contain" />
+            <img
+              src={errorLogo}
+              alt={errorForgeName}
+              className="h-5 w-5 rounded-sm object-contain"
+            />
             Failed to Create PR
           </span>
         ),

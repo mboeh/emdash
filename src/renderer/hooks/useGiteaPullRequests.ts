@@ -49,12 +49,7 @@ export function useGiteaPullRequests({ projectPath, teaLogin }: UseGiteaPullRequ
   }, [api, projectPath, teaLogin]);
 
   const createPullRequest = useCallback(
-    async (options: {
-      title: string;
-      description?: string;
-      base?: string;
-      head?: string;
-    }) => {
+    async (options: { title: string; description?: string; base?: string; head?: string }) => {
       if (!api?.giteaCreatePullRequest || !projectPath) {
         return { success: false, error: 'Gitea integration not available' };
       }

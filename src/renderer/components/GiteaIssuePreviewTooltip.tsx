@@ -74,9 +74,7 @@ export const GiteaIssuePreviewTooltip: React.FC<GiteaIssuePreviewTooltipProps> =
 
   if (error || !issue) {
     return (
-      <div className="max-w-xs p-2 text-sm text-muted-foreground">
-        {error || 'Issue not found'}
-      </div>
+      <div className="max-w-xs p-2 text-sm text-muted-foreground">{error || 'Issue not found'}</div>
     );
   }
 
@@ -94,9 +92,7 @@ export const GiteaIssuePreviewTooltip: React.FC<GiteaIssuePreviewTooltipProps> =
         <span className="font-medium">{issue.title}</span>
       </div>
 
-      {truncatedBody && (
-        <p className="text-sm text-muted-foreground">{truncatedBody}</p>
-      )}
+      {truncatedBody && <p className="text-sm text-muted-foreground">{truncatedBody}</p>}
 
       <div className="flex flex-wrap items-center gap-2">
         {issue.state && (
@@ -115,7 +111,11 @@ export const GiteaIssuePreviewTooltip: React.FC<GiteaIssuePreviewTooltipProps> =
           <span
             key={i}
             className="rounded-full bg-muted px-2 py-0.5 text-xs"
-            style={label.color ? { backgroundColor: `#${label.color}20`, color: `#${label.color}` } : undefined}
+            style={
+              label.color
+                ? { backgroundColor: `#${label.color}20`, color: `#${label.color}` }
+                : undefined
+            }
           >
             {label.name}
           </span>

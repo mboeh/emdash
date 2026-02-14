@@ -13,9 +13,10 @@ export class TeaCliNotFoundError extends Error {
 
 export class TeaLoginNotConfiguredError extends Error {
   constructor(loginName?: string) {
-    super(loginName
-      ? `tea login '${loginName}' not found. Run: tea login add --name ${loginName}`
-      : 'No tea logins configured. Run: tea login add'
+    super(
+      loginName
+        ? `tea login '${loginName}' not found. Run: tea login add --name ${loginName}`
+        : 'No tea logins configured. Run: tea login add'
     );
     this.name = 'TeaLoginNotConfiguredError';
   }
@@ -178,10 +179,12 @@ export class GiteaService {
       }
 
       // Check for network errors
-      if (stderr.includes('connection refused') ||
-          stderr.includes('no such host') ||
-          stderr.includes('timeout') ||
-          error.code === 'ETIMEDOUT') {
+      if (
+        stderr.includes('connection refused') ||
+        stderr.includes('no such host') ||
+        stderr.includes('timeout') ||
+        error.code === 'ETIMEDOUT'
+      ) {
         const urlMatch = stderr.match(/https?:\/\/[^\s]+/);
         throw new GiteaNetworkError(urlMatch?.[0] || 'unknown', error);
       }
@@ -198,11 +201,7 @@ export class GiteaService {
    * @param limit - Maximum number of issues to return
    * @param teaLogin - Optional tea login name for multi-instance support
    */
-  async listIssues(
-    repoPath: string,
-    limit: number = 50,
-    teaLogin?: string
-  ): Promise<GiteaIssue[]> {
+  async listIssues(repoPath: string, limit: number = 50, teaLogin?: string): Promise<GiteaIssue[]> {
     const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 200);
 
     try {
@@ -261,10 +260,10 @@ export class GiteaService {
   ): Promise<GiteaIssue | null> {
     try {
       // tea issues uses 'index' for issue number in output, view command uses issue number as argument
-      const { stdout } = await this.execTea(
-        `issues list --state all --output json`,
-        { cwd: repoPath, teaLogin }
-      );
+      const { stdout } = await this.execTea(`issues list --state all --output json`, {
+        cwd: repoPath,
+        teaLogin,
+      });
 
       const list = JSON.parse(stdout || '[]');
       if (!Array.isArray(list)) return null;
@@ -306,15 +305,12 @@ export class GiteaService {
   /**
    * List open pull requests for a repository
    */
-  async getPullRequests(
-    repoPath: string,
-    teaLogin?: string
-  ): Promise<GiteaPullRequest[]> {
+  async getPullRequests(repoPath: string, teaLogin?: string): Promise<GiteaPullRequest[]> {
     try {
-      const { stdout } = await this.execTea(
-        `pulls list --state open --output json`,
-        { cwd: repoPath, teaLogin }
-      );
+      const { stdout } = await this.execTea(`pulls list --state open --output json`, {
+        cwd: repoPath,
+        teaLogin,
+      });
 
       const list = JSON.parse(stdout || '[]');
       if (!Array.isArray(list)) return [];
@@ -377,10 +373,10 @@ export class GiteaService {
       // Add output json to get the PR URL
       flags.push('--output json');
 
-      const { stdout } = await this.execTea(
-        `pulls create ${flags.join(' ')}`,
-        { cwd: repoPath, teaLogin }
-      );
+      const { stdout } = await this.execTea(`pulls create ${flags.join(' ')}`, {
+        cwd: repoPath,
+        teaLogin,
+      });
 
       // Parse the JSON response to get PR URL
       try {

@@ -88,7 +88,8 @@ async function createGiteaPR(args: {
         log.error('Failed to push branch before PR:', pushErr2);
         return {
           success: false,
-          error: 'Failed to push branch to origin. Please check your Git remotes and authentication.',
+          error:
+            'Failed to push branch to origin. Please check your Git remotes and authentication.',
           output: outputs.join('\n'),
         };
       }

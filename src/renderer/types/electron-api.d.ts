@@ -984,10 +984,7 @@ declare global {
         error?: string;
         errorCode?: 'TEA_NOT_FOUND' | 'LOGIN_NOT_CONFIGURED' | 'NETWORK_ERROR' | 'UNKNOWN';
       }>;
-      giteaListPullRequests: (args: {
-        projectPath: string;
-        teaLogin?: string;
-      }) => Promise<{
+      giteaListPullRequests: (args: { projectPath: string; teaLogin?: string }) => Promise<{
         success: boolean;
         prs?: Array<{
           number: number;

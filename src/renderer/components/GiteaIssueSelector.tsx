@@ -117,7 +117,12 @@ export const GiteaIssueSelector: React.FC<GiteaIssueSelectorProps> = ({
       if (!api?.giteaSearchIssues) return;
       setIsSearching(true);
       try {
-        const result = await api.giteaSearchIssues({ projectPath, searchTerm: term.trim(), limit: 20, teaLogin });
+        const result = await api.giteaSearchIssues({
+          projectPath,
+          searchTerm: term.trim(),
+          limit: 20,
+          teaLogin,
+        });
         if (!isMountedRef.current) return;
         if (result?.success) setSearchResults(result.issues ?? []);
         else setSearchResults([]);
@@ -217,7 +222,9 @@ export const GiteaIssueSelector: React.FC<GiteaIssueSelectorProps> = ({
               </div>
               {issueListErrorCode === 'TEA_NOT_FOUND' && (
                 <div className="text-xs text-muted-foreground">
-                  <code className="rounded bg-muted px-1 py-0.5">go install code.gitea.io/tea@latest</code>
+                  <code className="rounded bg-muted px-1 py-0.5">
+                    go install code.gitea.io/tea@latest
+                  </code>
                 </div>
               )}
               {issueListErrorCode === 'LOGIN_NOT_CONFIGURED' && (
