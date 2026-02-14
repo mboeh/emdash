@@ -515,6 +515,46 @@ describe('GiteaService', () => {
       );
       expect(repoCmd).toBeDefined();
     });
+
+    it('auto-detects head branch when not provided', async () => {
+      mockExecResponse['git remote get-url origin'] = {
+        stdout: 'https://gitea.example.com/owner/repo.git',
+      };
+      mockExecResponse['git rev-parse --abbrev-ref HEAD'] = {
+        stdout: 'feature-branch',
+      };
+
+      const service = new GiteaService();
+      execCalls.length = 0;
+      const result = await service.createPullRequest('/path/to/repo', {
+        title: 'PR with auto-detected head',
+      });
+
+      expect(result.success).toBe(true);
+      const headCmd = execCalls.find(
+        (cmd) => cmd.includes('pulls create') && cmd.includes('--head') && cmd.includes('feature-branch')
+      );
+      expect(headCmd).toBeDefined();
+    });
+
+    it('uses provided head branch instead of auto-detecting', async () => {
+      mockExecResponse['git remote get-url origin'] = {
+        stdout: 'https://gitea.example.com/owner/repo.git',
+      };
+
+      const service = new GiteaService();
+      execCalls.length = 0;
+      const result = await service.createPullRequest('/path/to/repo', {
+        title: 'PR with explicit head',
+        head: 'my-explicit-branch',
+      });
+
+      expect(result.success).toBe(true);
+      const headCmd = execCalls.find(
+        (cmd) => cmd.includes('pulls create') && cmd.includes('--head') && cmd.includes('my-explicit-branch')
+      );
+      expect(headCmd).toBeDefined();
+    });
   });
 
   describe('execTea with teaLogin', () => {
