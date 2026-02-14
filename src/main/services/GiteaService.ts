@@ -467,6 +467,20 @@ export class GiteaService {
       // Get the repo slug (owner/repo) from the git remote
       const repoSlug = await this.getRepoSlug(repoPath);
 
+      // Get current branch name if head not specified
+      // (needed when --repo is used, as tea doesn't auto-detect the branch)
+      let headBranch = head;
+      if (!headBranch) {
+        try {
+          const { stdout } = await execAsync('git rev-parse --abbrev-ref HEAD', {
+            cwd: repoPath,
+          });
+          headBranch = stdout.trim();
+        } catch {
+          // Fall back to letting tea try to detect
+        }
+      }
+
       // Build tea pulls create command
       const flags: string[] = [];
       flags.push(`--title ${JSON.stringify(title)}`);
@@ -479,8 +493,8 @@ export class GiteaService {
         flags.push(`--base ${JSON.stringify(base)}`);
       }
 
-      if (head) {
-        flags.push(`--head ${JSON.stringify(head)}`);
+      if (headBranch) {
+        flags.push(`--head ${JSON.stringify(headBranch)}`);
       }
 
       // Explicitly pass repo slug to help tea find the right repository
