@@ -141,6 +141,52 @@ const FileChangesPanelComponent: React.FC<FileChangesPanelProps> = ({
   const safeTaskPath = resolvedTaskPath ?? '';
   const canRender = Boolean(resolvedTaskId && resolvedTaskPath);
 
+  // Forge detection for PR creation
+  const [forgeType, setForgeType] = useState<'github' | 'gitea' | null>(null);
+  const [teaLogin, setTeaLogin] = useState<string | undefined>(undefined);
+
+  // Detect forge type when task path changes
+  useEffect(() => {
+    if (!safeTaskPath) {
+      setForgeType(null);
+      setTeaLogin(undefined);
+      return;
+    }
+
+    let cancelled = false;
+    const api = window.electronAPI as any;
+
+    // Check if this is a Gitea project
+    if (api?.giteaCheckProjectConnection) {
+      api
+        .giteaCheckProjectConnection({ projectPath: safeTaskPath })
+        .then((res: any) => {
+          if (cancelled) return;
+          if (res?.connected) {
+            setForgeType('gitea');
+            setTeaLogin(res?.teaLogin || undefined);
+          } else {
+            // Default to GitHub if not a Gitea project
+            setForgeType('github');
+            setTeaLogin(undefined);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setForgeType('github');
+            setTeaLogin(undefined);
+          }
+        });
+    } else {
+      // No Gitea API available, default to GitHub
+      setForgeType('github');
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [safeTaskPath]);
+
   const [showDiffModal, setShowDiffModal] = useState(false);
   const [showAllChangesModal, setShowAllChangesModal] = useState(false);
   const [selectedPath, setSelectedPath] = useState<string | undefined>(undefined);
@@ -508,6 +554,8 @@ const FileChangesPanelComponent: React.FC<FileChangesPanelProps> = ({
       })();
       await createPR({
         taskPath: safeTaskPath,
+        forgeType,
+        teaLogin,
         prOptions: prMode === 'draft' ? { draft: true } : undefined,
         onSuccess: async () => {
           await refreshChanges();
