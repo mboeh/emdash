@@ -358,7 +358,7 @@ export class GiteaService {
    */
   private mapIssue(item: any): GiteaIssue {
     return {
-      number: item.index ?? item.number ?? 0,
+      number: Number(item.index ?? item.number ?? 0),
       title: item.title || '',
       body: item.body || undefined,
       state: item.state || 'open',
@@ -401,7 +401,7 @@ export class GiteaService {
    */
   private mapPullRequest(item: any): GiteaPullRequest {
     return {
-      number: item.index ?? item.number ?? 0,
+      number: Number(item.index ?? item.number ?? 0),
       title: item.title || '',
       head: {
         ref: item.head?.name || item.head?.ref || item.head || '',
