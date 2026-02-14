@@ -62,6 +62,37 @@ export function registerGiteaIpc() {
     }
   });
 
+  // Check if a project is connected to a Gitea instance
+  ipcMain.handle(
+    'gitea:checkProjectConnection',
+    async (
+      _,
+      args: { projectPath: string }
+    ): Promise<{ success: boolean; connected: boolean; teaLogin?: string; error?: string }> => {
+      const { projectPath } = args || {};
+      if (!projectPath) {
+        return { success: false, connected: false, error: 'Project path is required' };
+      }
+
+      try {
+        const installed = await giteaService.isInstalled();
+        if (!installed) {
+          return { success: true, connected: false };
+        }
+
+        const result = await giteaService.checkProjectConnection(projectPath);
+        return {
+          success: true,
+          connected: result.connected,
+          teaLogin: result.teaLogin,
+        };
+      } catch (error) {
+        log.error('Failed to check Gitea project connection:', error);
+        return { success: false, connected: false, ...classifyError(error) };
+      }
+    }
+  );
+
   // List issues for a project
   ipcMain.handle(
     'gitea:issues:list',

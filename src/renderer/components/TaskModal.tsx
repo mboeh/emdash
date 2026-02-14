@@ -101,7 +101,7 @@ const TaskModal: React.FC<TaskModalProps> = ({
   const customNameTrackedRef = useRef(false);
 
   // Integration connections
-  const integrations = useIntegrationStatus(isOpen);
+  const integrations = useIntegrationStatus(isOpen, projectPath);
 
   // Computed values
   const activeAgents = useMemo(() => agentRuns.map((ar) => ar.agent), [agentRuns]);

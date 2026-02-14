@@ -383,6 +383,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Gitea/Forgejo integration
   giteaGetStatus: () => ipcRenderer.invoke('gitea:getStatus'),
   giteaGetLogins: () => ipcRenderer.invoke('gitea:getLogins'),
+  giteaCheckProjectConnection: (args: { projectPath: string }) =>
+    ipcRenderer.invoke('gitea:checkProjectConnection', args),
   giteaListIssues: (args: { projectPath: string; limit?: number; teaLogin?: string }) =>
     ipcRenderer.invoke('gitea:issues:list', args),
   giteaSearchIssues: (args: {

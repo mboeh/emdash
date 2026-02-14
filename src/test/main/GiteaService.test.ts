@@ -615,4 +615,62 @@ describe('GiteaService', () => {
       });
     });
   });
+
+  describe('checkProjectConnection', () => {
+    it('returns connected=true when remote matches a tea login', async () => {
+      // Mock git remote - use pattern that includes cwd option
+      mockExecResponse['git remote get-url origin'] = {
+        stdout: 'https://gitea.example.com/user/repo.git',
+      };
+      // Use mockLoginResponse to override default login response
+      mockLoginResponse = JSON.stringify([
+        { name: 'example-login', url: 'https://gitea.example.com', active: true },
+      ]);
+
+      const service = new GiteaService();
+      const result = await service.checkProjectConnection('/path/to/project');
+
+      expect(result.connected).toBe(true);
+      expect(result.teaLogin).toBe('example-login');
+    });
+
+    it('returns connected=false when remote is github.com', async () => {
+      mockExecResponse['git remote get-url origin'] = {
+        stdout: 'https://github.com/user/repo.git',
+      };
+
+      const service = new GiteaService();
+      const result = await service.checkProjectConnection('/path/to/project');
+
+      expect(result.connected).toBe(false);
+    });
+
+    it('returns connected=false when no logins configured', async () => {
+      mockExecResponse['git remote get-url origin'] = {
+        stdout: 'https://gitea.example.com/user/repo.git',
+      };
+      // Use mockLoginResponse to simulate no logins
+      mockLoginResponse = '[]';
+
+      const service = new GiteaService();
+      const result = await service.checkProjectConnection('/path/to/project');
+
+      expect(result.connected).toBe(false);
+    });
+
+    it('handles SSH remote URLs', async () => {
+      mockExecResponse['git remote get-url origin'] = {
+        stdout: 'git@gitea.example.com:user/repo.git',
+      };
+      mockLoginResponse = JSON.stringify([
+        { name: 'example-login', url: 'https://gitea.example.com', active: true },
+      ]);
+
+      const service = new GiteaService();
+      const result = await service.checkProjectConnection('/path/to/project');
+
+      expect(result.connected).toBe(true);
+      expect(result.teaLogin).toBe('example-login');
+    });
+  });
 });

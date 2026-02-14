@@ -148,6 +148,80 @@ export class GiteaService {
   }
 
   /**
+   * Check if a project's git remote matches any configured tea login.
+   * Returns the matching login name if found, or null if no match.
+   */
+  async checkProjectConnection(projectPath: string): Promise<{
+    connected: boolean;
+    teaLogin?: string;
+    remoteUrl?: string;
+  }> {
+    try {
+      // Get the git remote origin URL
+      const { stdout } = await execAsync('git remote get-url origin', {
+        cwd: projectPath,
+      });
+      const remoteUrl = stdout.trim();
+
+      if (!remoteUrl) {
+        return { connected: false };
+      }
+
+      // Extract hostname from remote URL (supports both SSH and HTTPS formats)
+      // SSH: git@gitea.example.com:user/repo.git
+      // HTTPS: https://gitea.example.com/user/repo.git
+      let remoteHost: string | null = null;
+
+      const httpsMatch = remoteUrl.match(/https?:\/\/([^/:]+)/);
+      if (httpsMatch) {
+        remoteHost = httpsMatch[1].toLowerCase();
+      } else {
+        const sshMatch = remoteUrl.match(/git@([^:]+):/);
+        if (sshMatch) {
+          remoteHost = sshMatch[1].toLowerCase();
+        }
+      }
+
+      if (!remoteHost) {
+        return { connected: false, remoteUrl };
+      }
+
+      // Skip GitHub - it should use the GitHub integration, not Gitea
+      if (remoteHost === 'github.com') {
+        return { connected: false, remoteUrl };
+      }
+
+      // Get tea logins and check if any match the remote host
+      const logins = await this.getLogins();
+      if (logins.length === 0) {
+        return { connected: false, remoteUrl };
+      }
+
+      for (const login of logins) {
+        try {
+          const loginUrl = new URL(login.url);
+          const loginHost = loginUrl.hostname.toLowerCase();
+
+          if (loginHost === remoteHost) {
+            return {
+              connected: true,
+              teaLogin: login.name,
+              remoteUrl,
+            };
+          }
+        } catch {
+          // Skip invalid URLs
+        }
+      }
+
+      return { connected: false, remoteUrl };
+    } catch (error) {
+      log.error('Failed to check project Gitea connection:', error);
+      return { connected: false };
+    }
+  }
+
+  /**
    * Execute tea command with optional login override
    * @param command - The tea CLI command (without 'tea' prefix)
    * @param options - Exec options, plus optional teaLogin

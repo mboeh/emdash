@@ -926,6 +926,12 @@ declare global {
         logins?: Array<{ name: string; url: string; active: boolean }>;
         error?: string;
       }>;
+      giteaCheckProjectConnection: (args: { projectPath: string }) => Promise<{
+        success: boolean;
+        connected: boolean;
+        teaLogin?: string;
+        error?: string;
+      }>;
       giteaListIssues: (args: {
         projectPath: string;
         limit?: number;

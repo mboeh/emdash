@@ -26,10 +26,11 @@ interface IntegrationStatus {
 }
 
 /**
- * Hook to manage integration connection status for Linear, GitHub, and Jira.
+ * Hook to manage integration connection status for Linear, GitHub, Jira, and Gitea.
  * Checks connection status when isOpen becomes true.
+ * For Gitea, requires projectPath to detect if the project's remote matches a tea login.
  */
-export function useIntegrationStatus(isOpen: boolean): IntegrationStatus {
+export function useIntegrationStatus(isOpen: boolean, projectPath?: string): IntegrationStatus {
   const [isLinearConnected, setIsLinearConnected] = useState<boolean | null>(null);
   const [isJiraConnected, setIsJiraConnected] = useState<boolean | null>(null);
   const [isGiteaConnected, setIsGiteaConnected] = useState(false);
@@ -88,17 +89,21 @@ export function useIntegrationStatus(isOpen: boolean): IntegrationStatus {
     };
   }, [isOpen]);
 
-  // Check Gitea connection
+  // Check Gitea connection for this project
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || !projectPath) {
+      setIsGiteaConnected(false);
+      setTeaLogin(undefined);
+      return;
+    }
     let cancel = false;
     const api = window.electronAPI as any;
-    if (!api?.giteaCheckConnection) {
+    if (!api?.giteaCheckProjectConnection) {
       setIsGiteaConnected(false);
       return;
     }
     api
-      .giteaCheckConnection()
+      .giteaCheckProjectConnection({ projectPath })
       .then((res: any) => {
         if (!cancel) {
           setIsGiteaConnected(!!res?.connected);
@@ -114,7 +119,7 @@ export function useIntegrationStatus(isOpen: boolean): IntegrationStatus {
     return () => {
       cancel = true;
     };
-  }, [isOpen]);
+  }, [isOpen, projectPath]);
 
   const handleLinearConnect = useCallback(async (apiKey: string) => {
     if (!apiKey || !window?.electronAPI?.linearSaveToken) {
