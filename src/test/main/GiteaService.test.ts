@@ -461,6 +461,60 @@ describe('GiteaService', () => {
       expect(result.success).toBe(true);
       expect(result.url).toBe('https://gitea.example.com/owner/repo/pulls/42');
     });
+
+    it('includes --repo flag with HTTPS remote URL slug', async () => {
+      mockExecResponse['git remote get-url origin'] = {
+        stdout: 'https://gitea.example.com/myorg/myrepo.git',
+      };
+
+      const service = new GiteaService();
+      execCalls.length = 0;
+      const result = await service.createPullRequest('/path/to/repo', {
+        title: 'PR with repo slug',
+      });
+
+      expect(result.success).toBe(true);
+      const repoCmd = execCalls.find(
+        (cmd) => cmd.includes('pulls create') && cmd.includes('--repo') && cmd.includes('myorg/myrepo')
+      );
+      expect(repoCmd).toBeDefined();
+    });
+
+    it('includes --repo flag with SSH remote URL slug', async () => {
+      mockExecResponse['git remote get-url origin'] = {
+        stdout: 'git@gitea.example.com:myorg/myrepo.git',
+      };
+
+      const service = new GiteaService();
+      execCalls.length = 0;
+      const result = await service.createPullRequest('/path/to/repo', {
+        title: 'PR with SSH repo slug',
+      });
+
+      expect(result.success).toBe(true);
+      const repoCmd = execCalls.find(
+        (cmd) => cmd.includes('pulls create') && cmd.includes('--repo') && cmd.includes('myorg/myrepo')
+      );
+      expect(repoCmd).toBeDefined();
+    });
+
+    it('handles HTTPS remote URL without .git suffix', async () => {
+      mockExecResponse['git remote get-url origin'] = {
+        stdout: 'https://gitea.example.com/owner/repo',
+      };
+
+      const service = new GiteaService();
+      execCalls.length = 0;
+      const result = await service.createPullRequest('/path/to/repo', {
+        title: 'PR without .git suffix',
+      });
+
+      expect(result.success).toBe(true);
+      const repoCmd = execCalls.find(
+        (cmd) => cmd.includes('pulls create') && cmd.includes('--repo') && cmd.includes('owner/repo')
+      );
+      expect(repoCmd).toBeDefined();
+    });
   });
 
   describe('execTea with teaLogin', () => {
