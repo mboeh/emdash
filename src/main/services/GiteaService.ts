@@ -148,6 +148,42 @@ export class GiteaService {
   }
 
   /**
+   * Extract owner/repo slug from a git remote URL.
+   * Supports SSH (git@host:owner/repo.git) and HTTPS (https://host/owner/repo.git) formats.
+   */
+  private extractRepoSlug(remoteUrl: string): string | null {
+    // SSH format: git@host:owner/repo.git
+    const sshMatch = remoteUrl.match(/git@[^:]+:(.+?)(?:\.git)?$/);
+    if (sshMatch) {
+      return sshMatch[1];
+    }
+
+    // HTTPS format: https://host/owner/repo.git
+    const httpsMatch = remoteUrl.match(/https?:\/\/[^/]+\/(.+?)(?:\.git)?$/);
+    if (httpsMatch) {
+      return httpsMatch[1];
+    }
+
+    return null;
+  }
+
+  /**
+   * Get the owner/repo slug for a project by reading its git remote.
+   */
+  private async getRepoSlug(projectPath: string): Promise<string | null> {
+    try {
+      const { stdout } = await execAsync('git remote get-url origin', {
+        cwd: projectPath,
+      });
+      const remoteUrl = stdout.trim();
+      if (!remoteUrl) return null;
+      return this.extractRepoSlug(remoteUrl);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
    * Check if a project's git remote matches any configured tea login.
    * Returns the matching login name if found, or null if no match.
    */
@@ -428,6 +464,9 @@ export class GiteaService {
     const { title, description, base, head, teaLogin } = options;
 
     try {
+      // Get the repo slug (owner/repo) from the git remote
+      const repoSlug = await this.getRepoSlug(repoPath);
+
       // Build tea pulls create command
       const flags: string[] = [];
       flags.push(`--title ${JSON.stringify(title)}`);
@@ -442,6 +481,11 @@ export class GiteaService {
 
       if (head) {
         flags.push(`--head ${JSON.stringify(head)}`);
+      }
+
+      // Explicitly pass repo slug to help tea find the right repository
+      if (repoSlug) {
+        flags.push(`--repo ${JSON.stringify(repoSlug)}`);
       }
 
       // Add output json to get the PR URL
