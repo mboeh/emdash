@@ -84,6 +84,16 @@ interface RawGiteaLogin {
   [key: string]: unknown;
 }
 
+/**
+ * Escape a string for safe use as a shell argument, preserving newlines.
+ * Uses single quotes with escaped single quotes inside.
+ */
+function shellEscape(str: string): string {
+  // Single quotes preserve everything literally except single quotes themselves
+  // To include a single quote: end the single-quoted string, add an escaped single quote, start a new single-quoted string
+  return "'" + str.replace(/'/g, "'\\''") + "'";
+}
+
 export class GiteaService {
   /**
    * Check if tea CLI is installed
@@ -486,7 +496,8 @@ export class GiteaService {
       flags.push(`--title ${JSON.stringify(title)}`);
 
       if (description) {
-        flags.push(`--description ${JSON.stringify(description)}`);
+        // Use shell escaping that preserves actual newlines (not \n literals)
+        flags.push(`--description ${shellEscape(description)}`);
       }
 
       if (base) {
