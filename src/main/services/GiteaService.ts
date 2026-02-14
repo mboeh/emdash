@@ -187,7 +187,7 @@ export class GiteaService {
       }
 
       // Log error but re-throw with context
-      console.error('tea CLI command failed:', fullCommand, error.message);
+      log.error('tea CLI command failed:', fullCommand, error.message);
       throw new Error(`tea CLI error: ${stderr || stdout || error.message}`);
     }
   }
